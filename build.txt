@@ -197,8 +197,13 @@ Windows (x86 & x64):
   You will find the compiled EXEs and DLLs in a subfolder named "x64\Release"
   within the solution folder. You may replace the x86 EXEs and DLLs with these.
 
-  The only notable differences in the x64 executables are:
+  Notable differences in the x64 executables include:
     - "Windows.x86_64" will be shown in your BBS's /info screen.
     - umrc-bridge uses the 64-bit LibreSSL libraries.
+
+  Using 64-bit LibreSSL DLLs on Windows offers superior cryptographic 
+  performance, native compatibility with modern 64-bit applications, and 
+  stronger memory security compared to 32-bit DLLs. If you have the option to
+  run 64-bit doors on your BBS, it's worthwhile to do for these reasons.
 
 

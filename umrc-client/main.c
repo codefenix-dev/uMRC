@@ -297,18 +297,13 @@ void getInputString(char* input, INT nMaxLength, unsigned char chMin, unsigned c
  *  Forms a randomized default display name for the chatter.
  */
 void defaultDisplayName() {
-    bool buildSuffix = true;
-    int suffixColor = -1;
-    int suffixLen = 0;
     char brackets[3] = "";
-    char defaultSuf[30] = "|08|16.";
     srand(clock());
     user.chatterNameFgColor = (rand() % 11) + 2;
     strncpy_s(brackets, sizeof(brackets), DEFAULT_BRACKETS[rand() % DEFAULT_BRACKETS_COUNT], 3);
     do { 
         user.chatterNamePrefixFgColor = (rand() % 11) + 2;
     } while (user.chatterNamePrefixFgColor == user.chatterNameFgColor);
-    suffixColor = user.chatterNamePrefixFgColor;
     user.chatterNamePrefix = brackets[0];    
     _snprintf_s(user.chatterNameSuffix, sizeof(user.chatterNameSuffix), -1, "|%02d%c|16", user.chatterNamePrefixFgColor, brackets[1]);
 }

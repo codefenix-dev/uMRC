@@ -19,8 +19,12 @@ HANDLE hCon; // needed for setting console colors and clearing screen
 #define PLATFORM "macOS"
 #elif defined(__FreeBSD__)
 #define PLATFORM "FreeBSD"
-#else
+#elif defined(__linux__)
 #define PLATFORM "Linux"
+#elif defined(__unix__)
+#define PLATFORM "OtherNix"
+#else
+#define PLATFORM "Other"
 #endif
 #define PATH_SEP '/'
 
@@ -96,7 +100,7 @@ int _snprintf_s(char* buffer, size_t sizeOfBuffer, size_t count, const char* for
 #define UMRC_VERSION "108"
 #define YEAR_AND_AUTHOR "2026 Craig Hendricks (aka Codefenix)"
 #define AUTHOR_INITIALS "cf" // alias initials
-#define LAST_CODE_CHANGE "2026-10-30"
+#define LAST_CODE_CHANGE "2026-11-20"
 
 
 // These defaults should remain the same, and
@@ -112,52 +116,18 @@ int _snprintf_s(char* buffer, size_t sizeOfBuffer, size_t count, const char* for
 #define MAX_CLIENTS 50
 
 
-
 #pragma region ARC_TYPES
 #if defined(__x86_64__) || defined(_M_X64)
 #define ARC "x86_64"
 #elif defined(i386) || defined(__i386__) || defined(__i386) || defined(_M_IX86)
 #define ARC "x86"
-#elif defined(__ARM_ARCH_2__)
-#define ARC "ARM2"
-#elif defined(__ARM_ARCH_3__) || defined(__ARM_ARCH_3M__)
-#define ARC "ARM3"
-#elif defined(__ARM_ARCH_4T__) || defined(__TARGET_ARM_4T)
-#define ARC "ARM4T"
-#elif defined(__ARM_ARCH_5_) || defined(__ARM_ARCH_5E_)
-#define ARC "ARM5"
-#elif defined(__ARM_ARCH_6T2_) || defined(__ARM_ARCH_6T2_)
-#define ARC "ARM6T2"
-#elif defined(__ARM_ARCH_6__) || defined(__ARM_ARCH_6J__) || defined(__ARM_ARCH_6K__) || defined(__ARM_ARCH_6Z__) || defined(__ARM_ARCH_6ZK__)
-#define ARC  "ARM6"
-#elif defined(__ARM_ARCH_7__) || defined(__ARM_ARCH_7A__) || defined(__ARM_ARCH_7R__) || defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7S__)
-#define ARC  "ARM7"
-#elif defined(__ARM_ARCH_7A__) || defined(__ARM_ARCH_7R__) || defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7S__)
-#define ARC  "ARM7A"
-#elif defined(__ARM_ARCH_7R__) || defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7S__)
-#define ARC  "ARM7R"
-#elif defined(__ARM_ARCH_7M__)
-#define ARC  "ARM7M"
-#elif defined(__ARM_ARCH_7S__)
-#define ARC  "ARM7S"
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #define ARC  "ARM64"
-#elif defined(mips) || defined(__mips__) || defined(__mips)
-#define ARC  "MIPS"
-#elif defined(__sh__)
-#define ARC  "SUPERH";
-#elif defined(__powerpc) || defined(__powerpc__) || defined(__powerpc64__) || defined(__POWERPC__) || defined(__ppc__) || defined(__PPC__) || defined(_ARCH_PPC)
-#define ARC  "POWERPC"
-#elif defined(__PPC64__) || defined(__ppc64__) || defined(_ARCH_PPC64)
-#define ARC  "POWERPC64"
-#elif defined(__sparc__) || defined(__sparc)
-#define ARC  "SPARC"
-#elif defined(__m68k__)
-#define ARC  "M68K"
 #else
 #define ARC  "UNKNOWN"
 #endif
 #pragma endregion
+
 
 #pragma region ANSI_CODES
 #define CL "\x1b[2J\x1b[H\x1b[0m"

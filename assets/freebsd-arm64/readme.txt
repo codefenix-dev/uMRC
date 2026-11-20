@@ -28,11 +28,8 @@ without having to install and maintain a Mystic BBS instance with Python. In
 other words, as long as your BBS is capable of running DOOR32.SYS doors, then 
 you and your users can participate in MRC.
 
-It should be compatible with any DOOR32.SYS capable BBS, however the FreeBSD
-build has not actually been tested on a real FreeBSD BBS as of the time of this
-writing. I personally have only been able to confirm it runs on a FreeBSD guest
-on VirtualBox. If you decide to try it out, please let me know how it works for
-you so I can update this documentation.
+It should be compatible with any DOOR32.SYS capable BBS. FreeBSD builds have
+been tested and FreeBSD 15 and later.
 
 
 Features:
@@ -459,7 +456,7 @@ Technical Notes:
 
 uMRC is written in C, and was developed and compiled on Windows using
 Microsoft Visual Studio Community 2022. The FreeBSD binaries were compiled on
-FreeBSD using gcc and gmake.
+FreeBSD 15.1 using gcc and gmake.
 
 uMRC makes extensive use of threading, both in umrc-bridge and umrc-client.
 Separate threads are used for establishing connections to the MRC host,

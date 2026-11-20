@@ -30,7 +30,7 @@ you and your users can participate in MRC.
 
 It should be compatible with any DOOR32.SYS capable BBS such as EleBBS, WWIV,
 Synchronet, Mystic, and possibly others. Linux builds have been tested on
-several distros, including Ubuntu, Fedora, openSUSE and others.
+several distros, including Ubuntu, Fedora, openSUSE and Arch, btw.
 
 
 Features:
@@ -456,8 +456,8 @@ future changes to the MRC protocol, but that's about it.
 Technical Notes:
 
 uMRC is written in C, and was developed and compiled on Windows using
-Microsoft Visual Studio Community 2022. The Linux binaries were compiled on
-Ubuntu 22.04 using gcc.
+Microsoft Visual Studio Community 2022. As of November 2026, the Linux binaries
+are compiled on Ubuntu 26.04 using gcc.
 
 uMRC makes extensive use of threading, both in umrc-bridge and umrc-client.
 Separate threads are used for establishing connections to the MRC host,
