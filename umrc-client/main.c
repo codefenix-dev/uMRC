@@ -299,10 +299,10 @@ void getInputString(char* input, INT nMaxLength, unsigned char chMin, unsigned c
 void defaultDisplayName() {
     char brackets[3] = "";
     srand(clock());
-    user.chatterNameFgColor = (rand() % 11) + 2;
+    user.chatterNameFgColor = (rand() % 13) + 2; // inclusive range of 2 to 14
     strncpy_s(brackets, sizeof(brackets), DEFAULT_BRACKETS[rand() % DEFAULT_BRACKETS_COUNT], 3);
     do { 
-        user.chatterNamePrefixFgColor = (rand() % 11) + 2;
+        user.chatterNamePrefixFgColor = (rand() % 13) + 2;
     } while (user.chatterNamePrefixFgColor == user.chatterNameFgColor);
     user.chatterNamePrefix = brackets[0];    
     _snprintf_s(user.chatterNameSuffix, sizeof(user.chatterNameSuffix), -1, "|%02d%c|16", user.chatterNamePrefixFgColor, brackets[1]);
