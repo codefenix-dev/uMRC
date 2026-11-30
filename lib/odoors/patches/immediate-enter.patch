@@ -1,0 +1,195 @@
+diff --git a/src/ODCom.c b/src/ODCom.c
+index e7fd300..78a2923 100644
+--- a/src/ODCom.c
++++ b/src/ODCom.c
+@@ -3060,6 +3060,16 @@ tODResult ODComGetByte(tPortHandle hPort, char *pbtNext, BOOL bWait)
+             if(!pPortInfo->bTelnetSocket)
+                break;
+ 
++            /* Deliver Enter immediately, then discard an optional Telnet
++             * CRLF/CR-NUL suffix on the next read. SSH-backed BBS sockets
++             * may send a bare CR with no following byte at all. */
++            if(pPortInfo->TelnetInputState == kTelnetInputCR)
++            {
++               pPortInfo->TelnetInputState = kTelnetInputData;
++               if(btReceived == '\n' || btReceived == '\0')
++                  continue;
++            }
++
+             switch(pPortInfo->TelnetInputState)
+             {
+                case kTelnetInputData:
+@@ -3071,7 +3081,8 @@ tODResult ODComGetByte(tPortHandle hPort, char *pbtNext, BOOL bWait)
+                   if(btReceived == '\r')
+                   {
+                      pPortInfo->TelnetInputState = kTelnetInputCR;
+-                     continue;
++                     *pbtNext = '\r';
++                     return(kODRCSuccess);
+                   }
+                   *pbtNext = (char)btReceived;
+                   return(kODRCSuccess);
+@@ -3116,16 +3127,6 @@ tODResult ODComGetByte(tPortHandle hPort, char *pbtNext, BOOL bWait)
+                      ? kTelnetInputData : kTelnetInputSubnegotiation;
+                   continue;
+ 
+-               case kTelnetInputCR:
+-                  pPortInfo->TelnetInputState = kTelnetInputData;
+-                  *pbtNext = '\r';
+-                  if(btReceived != '\n' && btReceived != '\0')
+-                  {
+-                     pPortInfo->bTelnetInputReplay = TRUE;
+-                     pPortInfo->btTelnetInputReplay = btReceived;
+-                  }
+-                  return(kODRCSuccess);
+-
+                default:
+                   pPortInfo->TelnetInputState = kTelnetInputData;
+                   continue;
+diff --git a/unit/cases/ODCom/ODComGetByte.c b/unit/cases/ODCom/ODComGetByte.c
+index a5aa846..d8a9baa 100644
+--- a/unit/cases/ODCom/ODComGetByte.c
++++ b/unit/cases/ODCom/ODComGetByte.c
+@@ -435,6 +435,26 @@ static void decodes_telnet_data_and_preserves_stream_state(void)
+    unsigned index;
+    static const BYTE negotiation_commands[4] = {251, 252, 253, 254};
+ 
++   /* Preserve an existing replay byte without touching the socket. */
++   reset_get(); ut_port.Method = kComMethodSocket;
++   ut_port.bTelnetSocket = TRUE;
++   ut_port.bTelnetInputReplay = TRUE;
++   ut_port.btTelnetInputReplay = 'Z';
++   UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
++      ODPTR2HANDLE(&ut_port, tPortInfo), &value, FALSE));
++   UT_ASSERT_EQ_INT('Z', (BYTE)value);
++   UT_ASSERT_EQ_UINT(0, ut_recv_calls);
++
++   /* A bare CR must return without attempting to receive a suffix. */
++   reset_get(); ut_port.Method = kComMethodSocket;
++   ut_port.bTelnetSocket = TRUE;
++   ut_recv_bytes[0] = '\r'; ut_recv_results[1] = 0;
++   UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
++      ODPTR2HANDLE(&ut_port, tPortInfo), &value, FALSE));
++   UT_ASSERT_EQ_INT('\r', (BYTE)value);
++   UT_ASSERT_EQ_UINT(1, ut_recv_calls);
++   UT_ASSERT_EQ_INT(kTelnetInputCR, ut_port.TelnetInputState);
++
+    reset_get(); ut_port.Method = kComMethodSocket;
+    ut_port.bTelnetSocket = TRUE; ut_recv_bytes[0] = 'A';
+    UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
+@@ -451,16 +471,28 @@ static void decodes_telnet_data_and_preserves_stream_state(void)
+    reset_get(); ut_port.Method = kComMethodSocket;
+    ut_port.bTelnetSocket = TRUE;
+    ut_recv_bytes[0] = '\r'; ut_recv_bytes[1] = '\n';
++   ut_recv_bytes[2] = 'Q';
+    UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
+       ODPTR2HANDLE(&ut_port, tPortInfo), &value, TRUE));
+    UT_ASSERT_EQ_INT('\r', (BYTE)value);
++   UT_ASSERT_EQ_UINT(1, ut_recv_calls);
++   UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
++      ODPTR2HANDLE(&ut_port, tPortInfo), &value, FALSE));
++   UT_ASSERT_EQ_INT('Q', (BYTE)value);
++   UT_ASSERT_EQ_UINT(3, ut_recv_calls);
+ 
+    reset_get(); ut_port.Method = kComMethodSocket;
+    ut_port.bTelnetSocket = TRUE;
+    ut_recv_bytes[0] = '\r'; ut_recv_bytes[1] = 0;
++   ut_recv_bytes[2] = 'Q';
+    UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
+       ODPTR2HANDLE(&ut_port, tPortInfo), &value, TRUE));
+    UT_ASSERT_EQ_INT('\r', (BYTE)value);
++   UT_ASSERT_EQ_UINT(1, ut_recv_calls);
++   UT_ASSERT_EQ_INT(kODRCSuccess, utt_ODComGetByte(
++      ODPTR2HANDLE(&ut_port, tPortInfo), &value, FALSE));
++   UT_ASSERT_EQ_INT('Q', (BYTE)value);
++   UT_ASSERT_EQ_UINT(3, ut_recv_calls);
+ 
+    reset_get(); ut_port.Method = kComMethodSocket;
+    ut_port.bTelnetSocket = TRUE;
+@@ -541,7 +573,7 @@ static void retains_or_discards_incomplete_telnet_sequences(void)
+ 
+    reset_get(); ut_port.Method = kComMethodSocket;
+    ut_port.bTelnetSocket = TRUE;
+-   ut_recv_bytes[0] = '\r'; ut_recv_results[1] = SOCKET_ERROR;
++   ut_recv_bytes[0] = 0xff; ut_recv_results[1] = SOCKET_ERROR;
+    ut_socket_error = 1; errno = 1;
+    UT_ASSERT_EQ_INT(kODRCGeneralFailure, utt_ODComGetByte(
+       ODPTR2HANDLE(&ut_port, tPortInfo), &value, TRUE));
+diff --git a/unit/inventory.json b/unit/inventory.json
+index 1f8c7c9..ca8633f 100644
+--- a/unit/inventory.json
++++ b/unit/inventory.json
+@@ -832,7 +832,7 @@
+           "name": "ODComGetByte",
+           "signature_line": 2810,
+           "body_line": 2812,
+-          "end_line": 3186,
++          "end_line": 3187,
+           "platforms": [
+             "unix",
+             "windows",
+@@ -843,9 +843,9 @@
+         },
+         {
+           "name": "ODComCP437ToUnicodeLen",
+-          "signature_line": 3205,
+-          "body_line": 3208,
+-          "end_line": 3231,
++          "signature_line": 3206,
++          "body_line": 3209,
++          "end_line": 3232,
+           "platforms": [
+             "unix",
+             "windows",
+@@ -856,9 +856,9 @@
+         },
+         {
+           "name": "ODComCP437ToUnicode",
+-          "signature_line": 3231,
+-          "body_line": 3234,
+-          "end_line": 3270,
++          "signature_line": 3232,
++          "body_line": 3235,
++          "end_line": 3271,
+           "platforms": [
+             "unix",
+             "windows",
+@@ -869,9 +869,9 @@
+         },
+         {
+           "name": "ODComSendByte",
+-          "signature_line": 3270,
+-          "body_line": 3284,
+-          "end_line": 3530,
++          "signature_line": 3271,
++          "body_line": 3285,
++          "end_line": 3531,
+           "platforms": [
+             "unix",
+             "windows",
+@@ -882,9 +882,9 @@
+         },
+         {
+           "name": "ODComGetBuffer",
+-          "signature_line": 3530,
+-          "body_line": 3553,
+-          "end_line": 3778,
++          "signature_line": 3531,
++          "body_line": 3554,
++          "end_line": 3779,
+           "platforms": [
+             "unix",
+             "windows",
+@@ -895,9 +895,9 @@
+         },
+         {
+           "name": "ODComSendBuffer",
+-          "signature_line": 3778,
+-          "body_line": 3796,
+-          "end_line": 4244,
++          "signature_line": 3779,
++          "body_line": 3797,
++          "end_line": 4245,
+           "platforms": [
+             "unix",
+             "windows",
