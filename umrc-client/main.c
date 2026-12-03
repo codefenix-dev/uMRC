@@ -2150,6 +2150,12 @@ void doChatRoutines(char* input, char* previousInput) {
     char key = ' ';
     tODInputEvent InputEvent;
     while (true) {
+
+        // Force unlimited minutes for local mode
+        if (od_control.od_force_local && od_control.user_timelimit < 60) {
+            od_control.user_timelimit = 60;
+        }
+
         // We can only update the screen from this thread, so we're going to 
         // check for any incoming messages and other changes, and display 
         // them as needed. Then we'll handle user input        
@@ -2773,7 +2779,6 @@ int main(int argc, char** argv)
     if (od_control.od_force_local) {
         od_printf("`bright yellow`***`bright white`LOCAL MODE`bright yellow`***``\r\n\r\n");
         strcpy_s(user.chatterName, sizeof(user.chatterName), od_control.user_name);
-        od_control.user_timelimit = 1000;
     }
     else {
         strcpy_s(user.chatterName, sizeof(user.chatterName), strlen(od_control.user_handle) > 0 ? od_control.user_handle : od_control.user_name);
