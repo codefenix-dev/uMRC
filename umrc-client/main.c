@@ -2733,8 +2733,6 @@ int main(int argc, char** argv)
     od_control.od_default_personality = PER_OD_ONEROW;
     od_parse_cmd_line(argc, argv);
 
-    od_printf("Invalid config. Run setup.\r\n");
-
     for (int i = 0; i < argc; i++) {
         if (_strnicmp(argv[i], "-IP", 3) == 0) {
             strcpy_s(gUserIP, sizeof(gUserIP), argv[i] + 3);

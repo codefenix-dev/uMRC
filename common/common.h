@@ -4,6 +4,38 @@
  * 
  */
 
+#define TITLE "uMRC"
+
+// The Protocol Version should only change 
+// if it changes at the MRC Server.
+// see: https://bbswiki.bottomlessabyss.net/index.php?title=MRCDoc:MRC_Protocol
+#define PROTOCOL_VERSION "1.3"
+
+// When building a new executable, update the 
+// following, especially the author info and
+// date of the last code change. The uMRC Version
+// should be numeric and incremented when any 
+// significant modification is made to the code, 
+// keeping to 3 digits 
+// (e.g.: "101", "102", "103", etc...).
+#define UMRC_VERSION "109"
+#define YEAR_AND_AUTHOR "2026 Craig Hendricks (aka Codefenix)"
+#define AUTHOR_INITIALS "cf" // alias initials
+#define LAST_CODE_CHANGE "2026-12-03"
+
+
+// These defaults should remain the same, and
+// not be changed without a good reason.
+#define CONFIG_FILE "mrc.cfg"
+#define MRC_STATS_FILE "mrcstats.dat"
+#define LOG_FILE "umrc.log"
+#define USER_DATA_DIR "userdata"
+#define MSG_LEN 141
+#define MSG_LEN_EXT 281
+#define PACKET_LEN 513
+#define DATA_LEN 12228
+#define MAX_CLIENTS 50
+
 
 #if defined(WIN32) || defined(_MSC_VER)
 
@@ -82,38 +114,6 @@ int _snprintf_s(char* buffer, size_t sizeOfBuffer, size_t count, const char* for
 #include <stdbool.h>
 #include <stdio.h>
 #include <time.h>
-
-#define TITLE "uMRC"
-
-// The Protocol Version should only change 
-// if it changes at the MRC Server.
-// see: https://bbswiki.bottomlessabyss.net/index.php?title=MRCDoc:MRC_Protocol
-#define PROTOCOL_VERSION "1.3"
-
-// When building a new executable, update the 
-// following, especially the author info and
-// date of the last code change. The uMRC Version
-// should be numeric and incremented when any 
-// significant modification is made to the code, 
-// keeping to 3 digits 
-// (e.g.: "101", "102", "103", etc...).
-#define UMRC_VERSION "109"
-#define YEAR_AND_AUTHOR "2026 Craig Hendricks (aka Codefenix)"
-#define AUTHOR_INITIALS "cf" // alias initials
-#define LAST_CODE_CHANGE "2026-12-03"
-
-
-// These defaults should remain the same, and
-// not be changed without a good reason.
-#define CONFIG_FILE "mrc.cfg"
-#define MRC_STATS_FILE "mrcstats.dat"
-#define LOG_FILE "umrc.log"
-#define USER_DATA_DIR "userdata"
-#define MSG_LEN 141
-#define MSG_LEN_EXT 281
-#define PACKET_LEN 513
-#define DATA_LEN 12228
-#define MAX_CLIENTS 50
 
 
 #pragma region ARC_TYPES
