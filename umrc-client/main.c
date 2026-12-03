@@ -2733,9 +2733,19 @@ int main(int argc, char** argv)
     od_control.od_default_personality = PER_OD_ONEROW;
     od_parse_cmd_line(argc, argv);
 
+    od_printf("Invalid config. Run setup.\r\n");
+
     for (int i = 0; i < argc; i++) {
         if (_strnicmp(argv[i], "-IP", 3) == 0) {
             strcpy_s(gUserIP, sizeof(gUserIP), argv[i] + 3);
+        }
+
+        // Take options to specify local columns (LCOLS) and local rows (LROWS), in local mode only
+        if (_strnicmp(argv[i], "-LCOLS", 6) == 0 && od_control.od_force_local) {
+            od_control.user_screenwidth = atoi(argv[i] + 6);
+        }
+        if (_strnicmp(argv[i], "-LROWS", 6) == 0 && od_control.od_force_local) {
+            od_control.user_screen_length = atoi(argv[i] + 6);
         }
     }
 
