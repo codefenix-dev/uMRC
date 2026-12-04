@@ -115,8 +115,8 @@ char** gTwits;
 char** gChattersInRoom;
 
 // dummy theme in case the theme file doesn't load properly
-char gStatusThemeLine1[400] = "";
-char gStatusThemeLine2[400] = "";
+char gStatusThemeLine1[400] = "\325\315\315[                                                                 /help ]\315\315\270";
+char gStatusThemeLine2[400] = "\324\315\315[ users:     ]\315\315[ latency:      ]\315\315\315[ mentions:     ]\315[ buffer:         ]\315\315\276";
 
 struct messageQueue {
     char message[512];
@@ -1228,12 +1228,12 @@ void enterScrollBack(int initialScroll, int mode) {
     od_set_cursor(od_control.user_screen_length - 2, 1); // status line #1
     od_printf("`%s %s`", gTopicFg1, gTopicBg1);
     od_clr_line();
-    od_printf("` %s %s`%12.12s`%s %s`:          `%s %s`\030`%s %s`/`%s %s`\031`%s %s`/`%s %s`PGUP`%s %s`/`%s %s`PGDN`%s %s`/`%s %s`HOME`%s %s`/`%s %s`END`%s %s`   `%s %s`ENTER`%s %s` to return to chat      ",
+    od_printf("` %s %s`%12.12s`%s %s`:          `%s %s`%s`%s %s`/`%s %s`%s`%s %s`/`%s %s`PGUP`%s %s`/`%s %s`PGDN`%s %s`/`%s %s`HOME`%s %s`/`%s %s`END`%s %s`   `%s %s`ENTER`%s %s` to return to chat  ",
         gTopicFg1, gTopicBg1,
         mode == 0 ? "Scrollback" : "Mentions",
         gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, (_stricmp(PLATFORM, "Windows") != 0 && od_control.od_force_local) ? "UP" : "\030", gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, (_stricmp(PLATFORM, "Windows") != 0 && od_control.od_force_local) ? "DOWN" : "\031", gTopicFg2, gTopicBg2,
         gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
         gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
         gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
@@ -3043,11 +3043,11 @@ int main(int argc, char** argv)
         od_clr_scr();
 #if defined(WIN32) || defined(_MSC_VER)  
         displayFile("screens\\intro.ans", false);
+        fopen_s(&mrcstats, MRC_STATS_FILE, "r");
 #else
         displayFile("screens/intro.ans", false);
 #endif
 #if defined(WIN32) || defined(_MSC_VER)  
-        fopen_s(&mrcstats, MRC_STATS_FILE, "r");
 #else
         mrcstats = fopen(MRC_STATS_FILE, "r");
 #endif
