@@ -25,7 +25,7 @@ Pre-compiled binaries are also available for Linux, FreeBSD, and macOS, or may b
 - Built-in chat and mention history scrollback (separate scrollback buffers for each)
 - [Pipe code color](https://wiki.mysticbbs.com/doku.php?id=displaycodes#color_codes_pipe_colors) support
 - [CTCP command](https://en.wikipedia.org/wiki/Client-to-client_protocol) support
-- Editable themes
+- Various theme options
 - Twit filter
 - Local BBS-less mode
 - Extended chat input beyond standard 140 characters
@@ -163,6 +163,16 @@ basic instructions.
    
    The standard termsize of 80x23 gets used by default if no row and/or column 
    size information is given in the drop file, as well as in local mode.
+   
+   umrc-client can optionally skip the main menu on launch and place the user
+   directly into chat with the `-SKIPMENU` option:
+   
+   ```cmd
+   umrc-client -D c:\path\to\CHAIN.TXT -SILENT -SOCKET <socket_handle> -SKIPMENU
+   ```
+   
+   New users will still be prompted to pick their default settings on their
+   first run.
 
 
 <img width="637" height="473" alt="ssmenu" src="https://github.com/user-attachments/assets/1833241d-4c05-4e73-928b-973131495f3e" />

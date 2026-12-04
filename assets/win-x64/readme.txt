@@ -1,5 +1,5 @@
  uMRC  ┌──── ▄█▀▀▀▀▀█▄ ───┬───┬───┬─┐
- v108┌──── ▄██ ▄███ ▀▀█▄ ·────────┐ ┤
+ v109┌──── ▄██ ▄███ ▀▀█▄ ·────────┐ ┤
    ┌──── ▄█▀▀ ▐█▀ ▀ █ ██  ▄ ▄ ▄ · │ │
  ┌──── ▄█▀ ▄██▄▀█▄▄██ ██  █████ · │ ┤
 ┌─── ▄█▀ ▐██▀▀█▌ ▀▀▀ ▄█▀  ▐▄█▄▌   │ │
@@ -10,7 +10,7 @@
 ▀ ▐█▄▀██ ▀ ▄█▀       Client Door
 ▐█▄▀██▄▀ ▄█▀ .│┌────────────────────┐
  ▀███▀ ▄█▀ .││|│ ■ Windows 64-bit   │
-█▄ ▀ ▄█▀ .││|│││ ■ DOOR32.SYS       │
+█▄ ▀ ▄█▀ .││|│││ ■ Variable themes  │
  ▀█▄█▀ .││|│││││ ■ SSL capable      │
  └ ▀ ──┴─┴─┴─┴─┴────────────────────
 
@@ -47,7 +47,7 @@ Features:
 - Built-in chat and mention history scrollback
 - Pipe code color support
 - CTCP command support
-- Editable themes
+- Various theme options
 - Twit filter
 - Extended chat input beyond standard 140 characters
 - Support for termsizes beyond 80x25 (dropfile dependent)
@@ -229,7 +229,8 @@ connections from the same BBS.
 
      umrc-client -L
 
-   NOTE: It will only run as user number 1 (Sysop) in local mode.
+   NOTE: It will only run as user number 1 (Sysop) in local mode. Minutes
+   are unlimited in local mode.
 
    umrc-client honors the termsize reported by the drop file. Some drop files,
    like CHAIN.TXT report both the terminal's available columns and rows to the
@@ -243,6 +244,15 @@ connections from the same BBS.
    
    The standard termsize of 80x23 gets used if no row and/or column size 
    information is given in the drop file, as well as in local mode.
+   
+   umrc-client can optionally skip the main menu on launch and place the user
+   directly into chat with the -SKIPMENU option:
+   
+   umrc-client -D c:\path\to\CHAIN.TXT -SILENT -SOCKET <socket_handle> -SKIPMENU
+   
+   New users will still be prompted to pick their default settings on their
+   first run.
+   
 
   At this point, you should be ready to launch the door and join chat.
 

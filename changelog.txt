@@ -3,12 +3,15 @@ Change Log:
 v109 - TBA:
 
   - Unlimited minutes in local mode (-L).
-  - New command line options to specify local mode terminal dimensions 
-    for umrc-client:
-	. -LCOLS ... terminal column width
-	. -LROWS ... terminal row height
-    Only works properly in 'Nix systems for now. Windows currently still
-    needs work.
+  - New command line options umrc-client:
+	. -SKIPMENU ... bypasses the main menu on startup and drops the user
+	                directly into chat. New users still pick their options
+					before entering.
+	. -LCOLS ...... terminal column width (local mode only) *
+	. -LROWS ...... terminal row height (local mode only) *
+    
+	* -LCOLS and -LROWS only works properly in 'Nix systems for now. 
+	  Windows currently still needs work.
   - Optional dynamic themes implemented to span the width of the terminal
     automatically using a color of the user's choosing. 
     Example usage:

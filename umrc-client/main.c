@@ -115,8 +115,8 @@ char** gTwits;
 char** gChattersInRoom;
 
 // dummy theme in case the theme file doesn't load properly
-char gStatusThemeLine1[400] = "\325\315\315[                                                                 /help ]\315\315\270";
-char gStatusThemeLine2[400] = "\324\315\315[ users:     ]\315\315[ latency:      ]\315\315\315[ mentions:     ]\315[ buffer:         ]\315\315\276";
+char gStatusThemeLine1[400] = "";
+char gStatusThemeLine2[400] = "";
 
 struct messageQueue {
     char message[512];
@@ -545,20 +545,19 @@ void loadTheme() {
         strcpy_s(gBufferFg2, sizeof(gBufferFg2), BUFFER_FG_DEFAULT_2);
 
         int line1span = ((int)od_control.user_screenwidth) - 12 < 1 ? 1 : ((int)od_control.user_screenwidth) - 12;
-        //int lineend = ((int)od_control.user_screenwidth) - 124 < 0 ? 0 : ((int)od_control.user_screenwidth) - 124;
         _snprintf_s(gStatusThemeLine1, sizeof(gStatusThemeLine1), -1, "%s%suMRC %*s/help \x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), line1span, " " /*,, " " lineend, " "*/);
 
         if (od_control.user_screenwidth > 125) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:"/*, lineend, " "*/);
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:");
         }
         else if (od_control.user_screenwidth > 109) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:"/*, lineend, " "*/);
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:");
         }
         else if (od_control.user_screenwidth > 93) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:"/*, lineend, " "*/);
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:");
         }
         else {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:"/*, lineend, " "*/);
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:");
         }
 
         strcpy_s(gTopicBg1, sizeof(gTopicBg1), CURSOR_COLORS[backcolor]);
@@ -1233,20 +1232,13 @@ void enterScrollBack(int initialScroll, int mode) {
         gTopicFg1, gTopicBg1,
         mode == 0 ? "Scrollback" : "Mentions",
         gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1,
-        gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1,
-        gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1,
-        gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1,
-        gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1,
-        gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1, 
-        gTopicFg2, gTopicBg2,
-        gTopicFg1, gTopicBg1,
-        gTopicFg2, gTopicBg2
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2,
+        gTopicFg1, gTopicBg1, gTopicFg2, gTopicBg2
     );
 
     od_set_cursor(od_control.user_screen_length - 1, 1); // status line #2
@@ -1632,7 +1624,7 @@ void listThemesInChat() {
         displayMessage(line, false);
     }
     displayMessage("|15* Pick a DYNAMIC theme with |09/theme |10*color", false);
-    displayMessage("|08* - |01*blue |02*green |03*cyan |04*red |05*magenta |06*brown |08*black ", false);
+    displayMessage("|08* - |08*black |01*blue |02*green |03*cyan |04*red |05*magenta |06*brown |07*grey ", false);
     freeSplitResult(themeList, count);
     displayMessage("|08__", false);
 }
@@ -2838,6 +2830,7 @@ void displayTimeWarning(char* str) {
 
 int main(int argc, char** argv)
 {
+    bool skipmenu = false;
     bool exit = false;
     int userNumber = -1;
     od_control.od_default_personality = PER_OD_ONEROW;
@@ -2854,6 +2847,10 @@ int main(int argc, char** argv)
         }
         if (_strnicmp(argv[i], "-LROWS", 6) == 0 && od_control.od_force_local) {
             od_control.user_screen_length = atoi(argv[i] + 6);
+        }
+
+        if (_strnicmp(argv[i], "-SKIPMENU", 9) == 0) {
+            skipmenu = true;
         }
     }
 
@@ -2997,13 +2994,20 @@ int main(int argc, char** argv)
     }
     else {
         _snprintf_s(gDisplayChatterName, sizeof(gDisplayChatterName), -1, "|%02d|%02d%c|%02d|%02d%s%s", user.chatterNamePrefixFgColor, user.chatterNamePrefixBgColor, user.chatterNamePrefix, user.chatterNameFgColor, user.chatterNameBgColor, user.chatterName, user.chatterNameSuffix);
-        od_printf("Existing user data LOADED.\r\n\r\n");
+        //od_printf("Existing user data LOADED.\r\n\r\n");
     }
 
     if (strlen(user.theme) == 0) {
         strcpy_s(user.theme, sizeof(user.theme), "default.ans");
     }
-    loadTheme();    
+    loadTheme();
+
+    if (skipmenu) {
+        enterChat();
+        saveUser(&user, gUserDataFile);
+        od_clr_scr();
+        od_exit(0, FALSE);
+    }
 
     // Main menu .........................................
     //
