@@ -471,24 +471,108 @@ void pickTheme(char* pickedTheme) {
     }
     qsort(themeList, count, sizeof(char*), compareStringsIgnoreCase);
     for (int i = 0; i < count; i++) {
-        char line[100] = "";
-        _snprintf_s(line, sizeof(line), -1, "%s", themeList[i]);
+        char line[200] = "";
+        if (i + 2 < count) {
+            _snprintf_s(line, sizeof(line), -1, "``%2d`bright black`: `bright white`%-20s ``%2d`bright black`: `bright white`%-20s ``%2d`bright black`: `bright white`%-20s", i + 1, themeList[i], i + 2, themeList[i + 1], i + 3, themeList[i + 2]);
+            i = i + 2;
+        }
+        else if (i + 1 < count) {
+            _snprintf_s(line, sizeof(line), -1, "``%2d`bright black`: `bright white`%-20s ``%2d`bright black`: `bright white`%-20s", i + 1, themeList[i], i + 2, themeList[i + 1]);
+            i = i + 1;
+        }
+        else {
+            _snprintf_s(line, sizeof(line), -1, "``%2d`bright black`: `bright white`%s", i + 1, themeList[i]);
+        }
         lstr(line);
         removeSubstr(line, ".ans");
-        od_printf("``%2d`bright black`: `bright white`%s``\r\n", i + 1, line);
+        od_printf("%s``\r\n", line);
     }
+    od_printf("``%2d`bright black`: `bright white`%s", count + 1, "DYNAMIC");
+
     while (!validEntry) {
-        od_printf("``\r\n\r\nPick a theme (%d-%d): ", 1, count);
+        od_printf("``\r\n\r\nPick a theme (%d-%d): ", 1, count+1);
         char ci[3]="";
         getInputString(ci, 3, '0', '9');
         pickedOption = atoi(ci);
-        validEntry = (pickedOption >= 1 && pickedOption <= count);
+        validEntry = (pickedOption >= 1 && pickedOption <= count+1);
     }
-    strcpy_s(pickedTheme, 20,  themeList[pickedOption - 1]);
+    if (pickedOption <= count) {
+        strcpy_s(pickedTheme, 20, themeList[pickedOption - 1]);
+    }
+    else {
+        pickedOption = -1;
+        validEntry = false;
+        od_printf("\r\nDynamic themes span the width of the terminal automatically.\r\n");
+        for (int i = 0; i <= 7; i++) {
+            od_printf("``%2d`bright black`: `%s`%s", i, i==0 ? "bright black" : CURSOR_COLORS[i], CURSOR_COLORS[i]);
+        }
+        while (!validEntry) {
+            od_printf("``\r\n\r\nPick a color (%d-%d): ", 0, 7);
+            char ci[3] = "";
+            getInputString(ci, 3, '0', '9');
+            pickedOption = atoi(ci);
+            validEntry = (pickedOption >= 0 && pickedOption <= 7);
+        }
+        _snprintf_s(pickedTheme, 20, -1, "*%s", CURSOR_COLORS[pickedOption]);
+    }
     freeSplitResult(themeList, count);
 }
 
 void loadTheme() {
+
+    // draw a "dynamic" theme using just colors spanning the terminal width
+    if (user.theme[0] == '*') {
+
+        int backcolor = 1;
+        char backcolorStr[5] = "|17";
+        char forecolorStr[5] = "|07";
+        for (int i = 0; i <= 7; i++) {
+            if (_stricmp(CURSOR_COLORS[i], user.theme + 1) == 0) {
+                _snprintf_s(forecolorStr, sizeof(forecolorStr), -1, "|%02d", i + 8);
+                _snprintf_s(backcolorStr, sizeof(backcolorStr), -1, "|%02d", i + 16);
+                backcolor = i;
+                break;
+            }
+        }     
+
+        strcpy_s(gTopicFg1, sizeof(gTopicFg1), TOPIC_FG_DEFAULT_1);
+        strcpy_s(gTopicFg2, sizeof(gTopicFg2), TOPIC_FG_DEFAULT_2);
+        strcpy_s(gTopicFg3, sizeof(gTopicFg3), TOPIC_FG_DEFAULT_3);
+        strcpy_s(gUserCountFg, sizeof(gUserCountFg), USERCOUNT_FG_DEFAULT);
+        strcpy_s(gLatencyFg, sizeof(gLatencyFg), LATENCY_FG_DEFAULT);
+        strcpy_s(gMentionsFg, sizeof(gMentionsFg), MENTIONS_FG_DEFAULT);
+        strcpy_s(gBufferFg1, sizeof(gBufferFg1), BUFFER_FG_DEFAULT_1);
+        strcpy_s(gBufferFg2, sizeof(gBufferFg2), BUFFER_FG_DEFAULT_2);
+
+        int line1span = ((int)od_control.user_screenwidth) - 12 < 1 ? 1 : ((int)od_control.user_screenwidth) - 12;
+        //int lineend = ((int)od_control.user_screenwidth) - 124 < 0 ? 0 : ((int)od_control.user_screenwidth) - 124;
+        _snprintf_s(gStatusThemeLine1, sizeof(gStatusThemeLine1), -1, "%s%suMRC %*s/help \x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), line1span, " " /*,, " " lineend, " "*/);
+
+        if (od_control.user_screenwidth > 125) {
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:"/*, lineend, " "*/);
+        }
+        else if (od_control.user_screenwidth > 109) {
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:"/*, lineend, " "*/);
+        }
+        else if (od_control.user_screenwidth > 93) {
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:"/*, lineend, " "*/);
+        }
+        else {
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:"/*, lineend, " "*/);
+        }
+
+        strcpy_s(gTopicBg1, sizeof(gTopicBg1), CURSOR_COLORS[backcolor]);
+        strcpy_s(gTopicBg2, sizeof(gTopicBg2), CURSOR_COLORS[backcolor]);
+        strcpy_s(gTopicBg3, sizeof(gTopicBg3), CURSOR_COLORS[backcolor]);
+        strcpy_s(gUserCountBg, sizeof(gUserCountBg), CURSOR_COLORS[backcolor]);
+        strcpy_s(gLatencyBg, sizeof(gLatencyBg), CURSOR_COLORS[backcolor]);
+        strcpy_s(gMentionsBg, sizeof(gMentionsBg), CURSOR_COLORS[backcolor]);
+        strcpy_s(gBufferBg1, sizeof(gBufferBg1), CURSOR_COLORS[backcolor]);
+        strcpy_s(gBufferBg2, sizeof(gBufferBg2), CURSOR_COLORS[backcolor]);
+
+        return;
+    }
+
     char themePath[30] = "";
     FILE* extFile;
     _snprintf_s(themePath, sizeof(themePath), -1, "themes%c%s", PATH_SEP, user.theme);
@@ -685,12 +769,16 @@ void updateBuffer(int typed) {
 }
 
 void updateServerStats() {
-    if (od_control.user_screenwidth > 130) {
+    if (od_control.user_screenwidth > 93) {
         od_set_cursor(od_control.user_screen_length - 1, 90);
         od_printf("`%s %s`", gUserCountFg, gUserCountBg);
         od_disp_emu(ACTIVITY[gActivity], TRUE);
+    }
+    if (od_control.user_screenwidth > 109) {
         od_set_cursor(od_control.user_screen_length - 1, 105);
         od_printf("`%s %s`%3d``", gUserCountFg, gUserCountBg, gBBSes);
+    }
+    if (od_control.user_screenwidth > 125) {
         od_set_cursor(od_control.user_screen_length - 1, 121);
         od_printf("`%s %s`%3d``", gUserCountFg, gUserCountBg, gRooms);
     }
@@ -1527,13 +1615,24 @@ void listThemesInChat() {
     int count = getThemes(&themeList);
     qsort(themeList, count, sizeof(char*), compareStringsIgnoreCase);
     displayMessage("|15* Pick a theme with |09/theme |10name", false);
+    char line[100] = "";
     for (int i = 0; i < count; i++) {
-        char line[100] = "";
-        _snprintf_s(line, sizeof(line), -1, "|08* - |07%s", themeList[i]);
+        if (i + 2 < count) {
+            _snprintf_s(line, sizeof(line), -1, "|08* - |07%-20s - |07%-20s - |07%-20s", themeList[i], themeList[i + 1], themeList[i + 2]);
+            i = i + 2;
+        } else if (i + 1 < count) {
+            _snprintf_s(line, sizeof(line), -1, "|08* - |07%-20s - |07%-20s", themeList[i], themeList[i + 1]);
+            i = i + 1;
+        }
+        else {
+            _snprintf_s(line, sizeof(line), -1, "|08* - |07%s", themeList[i]);
+        }
         lstr(line);
         removeSubstr(line, ".ans");
         displayMessage(line, false);
     }
+    displayMessage("|15* Pick a DYNAMIC theme with |09/theme |10*color", false);
+    displayMessage("|08* - |01*blue |02*green |03*cyan |04*red |05*magenta |06*brown |08*black ", false);
     freeSplitResult(themeList, count);
     displayMessage("|08__", false);
 }
@@ -1731,10 +1830,15 @@ void processUserCommand(char* cmd, char* params) {
             listThemesInChat();
         }
         else {
-            char safeThemeName[130] = "";
-            strcpy_s(safeThemeName, sizeof(safeThemeName), params);
-            cleanUpFilename(safeThemeName);   // strips /, \, and other path-unsafe characters
-            _snprintf_s(user.theme, sizeof(user.theme), -1, "%s.ans", safeThemeName);     
+            if (params[0] == '*') { // dynamic theme indicator
+                strncpy_s(user.theme, sizeof(user.theme), params, -1);
+            }
+            else {
+                char safeThemeName[130] = "";
+                strcpy_s(safeThemeName, sizeof(safeThemeName), params);
+                cleanUpFilename(safeThemeName);   // strips /, \, and other path-unsafe characters
+                _snprintf_s(user.theme, sizeof(user.theme), -1, "%s.ans", safeThemeName);
+            }
             loadTheme();
             drawStatusBar();
         }
@@ -2152,9 +2256,9 @@ void doChatRoutines(char* input, char* previousInput) {
     while (true) {
 
         // Force unlimited minutes for local mode
-        if (od_control.od_force_local && od_control.user_timelimit < 60) {
-            od_control.user_timelimit = 60;
-        }
+        //if (od_control.od_force_local && od_control.user_timelimit < 60) {
+        //    od_control.user_timelimit = 60;
+        //}
 
         // We can only update the screen from this thread, so we're going to 
         // check for any incoming messages and other changes, and display 

@@ -1,5 +1,19 @@
 Change Log:
 
+v109 - TBA:
+
+  - Unlimited minutes in local mode (-L).
+  - New command line options to specify local mode terminal dimensions 
+    for umrc-client:
+	. -LCOLS ... terminal column width
+	. -LROWS ... terminal row height
+    Only works properly in 'Nix systems for now. Windows currently still
+    needs work.
+  - Optional dynamic themes implemented to span the width of the terminal
+    automatically using a color of the user's choosing. 
+    Example usage:
+        /theme *blue
+
 v108 - November 1, 2026:
 
   - Fix for high CPU utilization while users are idle in chat, with general
