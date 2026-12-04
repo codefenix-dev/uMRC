@@ -3002,7 +3002,34 @@ int main(int argc, char** argv)
     }
     loadTheme();
 
+    char bbses[6] = "", rooms[6] = "", users[6] = "", activity[2] = "";
+    char mrcStTm[30] = "";
+    FILE* mrcstats;
+
     if (skipmenu) {
+#if defined(WIN32) || defined(_MSC_VER)  
+        fopen_s(&mrcstats, MRC_STATS_FILE, "r");
+#else
+        mrcstats = fopen(MRC_STATS_FILE, "r");
+#endif
+        if (mrcstats != NULL) {
+            char stats[30] = "";
+            fgets(stats, 30, mrcstats);
+            char** stat;
+            int statCount = split(stats, ' ', &stat);
+            if (statCount >= 3) {
+                strcpy_s(bbses, sizeof(bbses), stat[0]);
+                strcpy_s(rooms, sizeof(rooms), stat[1]);
+                strcpy_s(users, sizeof(users), stat[2]);
+                strcpy_s(activity, sizeof(activity), stat[3]);
+                gBBSes = atoi(bbses);
+                gRooms = atoi(rooms);
+                gUsers = atoi(users);
+                gActivity = atoi(activity);
+            }
+            fclose(mrcstats);
+            freeSplitResult(stat, statCount);
+        }
         enterChat();
         saveUser(&user, gUserDataFile);
         od_clr_scr();
@@ -3019,9 +3046,6 @@ int main(int argc, char** argv)
 #else
         displayFile("screens/intro.ans", false);
 #endif
-        char bbses[6] = "", rooms[6] = "", users[6] = "", activity[2] = "";
-        char mrcStTm[30] = "";
-        FILE* mrcstats;
 #if defined(WIN32) || defined(_MSC_VER)  
         fopen_s(&mrcstats, MRC_STATS_FILE, "r");
 #else
