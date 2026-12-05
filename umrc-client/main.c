@@ -2248,9 +2248,9 @@ void doChatRoutines(char* input, char* previousInput) {
     while (true) {
 
         // Force unlimited minutes for local mode
-        //if (od_control.od_force_local && od_control.user_timelimit < 60) {
-        //    od_control.user_timelimit = 60;
-        //}
+        if (od_control.od_force_local && od_control.user_timelimit < 60) {
+            od_control.user_timelimit = 60;
+        }
 
         // We can only update the screen from this thread, so we're going to 
         // check for any incoming messages and other changes, and display 
