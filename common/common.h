@@ -21,7 +21,7 @@
 #define UMRC_VERSION "109"
 #define YEAR_AND_AUTHOR "2026 Craig Hendricks (aka Codefenix)"
 #define AUTHOR_INITIALS "cf" // alias initials
-#define LAST_CODE_CHANGE "2026-12-04"
+#define LAST_CODE_CHANGE "2026-12-06"
 
 
 // These defaults should remain the same, and

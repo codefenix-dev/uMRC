@@ -173,6 +173,10 @@ basic instructions.
    
    New users will still be prompted to pick their default settings on their
    first run.
+   
+   Specifying `-NOTIMEOUT` will prevent the remaining time from dropping below 60
+   minutes while in chat, effectively disabling timeouts. Otherwise, uMRC will
+   let the user stay in chat for however many minutes given in the drop file.
 
 
 <img width="637" height="473" alt="ssmenu" src="https://github.com/user-attachments/assets/1833241d-4c05-4e73-928b-973131495f3e" />

@@ -51,6 +51,7 @@ static pthread_mutex_t gChattersLock = PTHREAD_MUTEX_INITIALIZER;
 #define CTCP_ROOM "ctcp_echo_channel"
 #define CHAT_CURSOR "`flashing %s`\262`bright black`\372``"
 
+bool gNoTimeout = false;
 bool gRoomTopicChanged = false;
 bool gLatencyChanged = false;
 bool gUserCountChanged = false;
@@ -2247,10 +2248,10 @@ void doChatRoutines(char* input, char* previousInput) {
     tODInputEvent InputEvent;
     while (true) {
 
-        // Force unlimited minutes for local mode
-        //if (od_control.od_force_local && od_control.user_timelimit < 60) {
-        //    od_control.user_timelimit = 60;
-        //}
+        // Force unlimited minutes if specified
+        if (gNoTimeout && od_control.user_timelimit < 60) {
+            od_control.user_timelimit = 60;
+        }
 
         // We can only update the screen from this thread, so we're going to 
         // check for any incoming messages and other changes, and display 
@@ -2852,6 +2853,10 @@ int main(int argc, char** argv)
         if (_strnicmp(argv[i], "-SKIPMENU", 9) == 0) {
             skipmenu = true;
         }
+
+        if (_strnicmp(argv[i], "-NOTIMEOUT", 10) == 0) {
+            gNoTimeout = true;
+        }
     }
 
     od_control.od_page_pausing = false;
@@ -2880,6 +2885,7 @@ int main(int argc, char** argv)
     if (od_control.od_force_local) {
         od_printf("`bright yellow`***`bright white`LOCAL MODE`bright yellow`***``\r\n\r\n");
         strcpy_s(user.chatterName, sizeof(user.chatterName), od_control.user_name);
+        gNoTimeout = true;
     }
     else {
         strcpy_s(user.chatterName, sizeof(user.chatterName), strlen(od_control.user_handle) > 0 ? od_control.user_handle : od_control.user_name);

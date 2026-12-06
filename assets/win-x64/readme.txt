@@ -231,10 +231,19 @@ connections from the same BBS.
 
    NOTE: It will only run as user number 1 (Sysop) in local mode. Minutes
    are unlimited in local mode.
+   
+   Local terminal dimensions may be specified with the -LCOLS and LROWS 
+   parameters:
+   
+     ./umrc-client -L -LCOLS132 -LROWS37
+	 
+   That would specify 132 columns and 37 rows. Note there is no space between
+   the parameter name and the parameter value.
 
-   umrc-client honors the termsize reported by the drop file. Some drop files,
-   like CHAIN.TXT report both the terminal's available columns and rows to the
-   door, allowing umrc-client to run at any termsize, such as 132x37.
+   When launched from the BBS, umrc-client honors the termsize reported by the 
+   drop file. Some drop files, like CHAIN.TXT report both the terminal's 
+   available columns and rows to the door, allowing umrc-client to run at any 
+   termsize, such as 132x37.
    
    If you're using any drop file type other than DOOR32.SYS, you may also need
    to pass the socket handle using the `-SOCKET` parameter. Check your BBS
@@ -252,6 +261,10 @@ connections from the same BBS.
    
    New users will still be prompted to pick their default settings on their
    first run.
+   
+   Specifying -NOTIMEOUT will prevent the remaining time from dropping below 60
+   minutes while in chat, effectively disabling timeouts. Otherwise, uMRC will
+   let the user stay in chat for however many minutes given in the drop file.
    
 
   At this point, you should be ready to launch the door and join chat.
@@ -355,8 +368,8 @@ extended input up to 280 characters split in multiple messages). These stats
 update continuously throughout chat.
 
 The door should let the user remain in chat up to the number of minutes
-allowed by the BBS, and should not have an issue with any time spent
-idling.
+allowed by the BBS (unless -NOTIMEOUT is specified), and should not have 
+an issue with any time spent idling.
 
 The user types /quit or /q to exit chat and return to the main menu.
 
@@ -439,6 +452,12 @@ Bright white is used as the default foreground color, and black is the
 default background.   
 
 See the bitchx.ans or plate.ans files for example usage.
+
+In addition to themes configurable via external .ANS files, there are also
+several built-in dynamic themes which automatically span the width of the
+terminal using any color the user specifies. The user may select them from
+the settings menu, or by typing /theme *color in chat, where "color" is the
+desired color. For example, /theme *blue sets a blue dynamic theme.
 
 
 Meetups!

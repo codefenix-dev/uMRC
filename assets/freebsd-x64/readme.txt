@@ -255,6 +255,10 @@ connections from the same BBS.
    New users will still be prompted to pick their default settings on their
    first run.
    
+   Specifying -NOTIMEOUT will prevent the remaining time from dropping below 60
+   minutes while in chat, effectively disabling timeouts. Otherwise, uMRC will
+   let the user stay in chat for however many minutes given in the drop file.
+   
 
   At this point, you should be ready to launch the door and join chat.
 
@@ -356,8 +360,8 @@ extended input up to 280 characters split in multiple messages). These stats
 update continuously throughout chat.
 
 The door should let the user remain in chat up to the number of minutes
-allowed by the BBS, and should not have an issue with any time spent
-idling.
+allowed by the BBS (unless -NOTIMEOUT is specified), and should not have 
+an issue with any time spent idling.
 
 The user types /quit or /q to exit chat and return to the main menu.
 
@@ -441,6 +445,12 @@ Bright white is used as the default foreground color, and black is the
 default background.   
 
 See the bitchx.ans or plate.ans files for example usage.
+
+In addition to themes configurable via external .ANS files, there are also
+several built-in dynamic themes which automatically span the width of the
+terminal using any color the user specifies. The user may select them from
+the settings menu, or by typing /theme *color in chat, where "color" is the
+desired color. For example, /theme *blue sets a blue dynamic theme.
 
 
 Meetups!

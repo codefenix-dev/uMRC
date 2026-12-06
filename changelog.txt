@@ -6,7 +6,9 @@ v109 - TBA:
   - New command line options umrc-client:
 	. -SKIPMENU ... bypasses the main menu on startup and drops the user
 	                directly into chat. New users still pick their options
-					before entering.
+                        before entering.
+        . -NOTIMEOUT .. Prevent the remaining time from dropping below 60 while
+                        in chat, effectively disabling timeouts.
 	. -LCOLS ...... terminal column width (local mode only) *
 	. -LROWS ...... terminal row height (local mode only) *
     
