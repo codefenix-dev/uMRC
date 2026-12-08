@@ -9,11 +9,8 @@ v109 - TBA:
                         before entering.
         . -NOTIMEOUT .. Prevent the remaining time from dropping below 60 while
                         in chat, effectively disabling timeouts.
-	. -LCOLS ...... terminal column width (local mode only) *
-	. -LROWS ...... terminal row height (local mode only) *
-    
-	* -LCOLS and -LROWS only works properly in 'Nix systems for now. 
-	  Windows currently still needs work.
+	. -LCOLS ...... LOCAL mode terminal column width.
+	. -LROWS ...... LOCAL mode terminal row height.
   - Optional dynamic themes implemented to span the width of the terminal
     automatically using a color of the user's choosing. 
     Example usage:
