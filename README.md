@@ -293,3 +293,39 @@ available than ever before!
 
 See you in chat!
 
+
+
+
+## ⚙️ Appendix A: Command Line Options
+
+### umrc-bridge
+
+| Option | Description | Usage |
+|--------|-------------|-------|
+| `-V` | Enable verbose logging. Displays and logs all packet strings. | — |
+| `-Rn` | Maximum consecutive reconnect attempts after the connection to the host is lost. Default is `0` (unlimited). | `-R30` gives up after 30 failed attempts in a row |
+| `-Wn` | Seconds to wait before each retry. Default is `5`. | `-W10` waits 10 seconds between attempts |
+| `-S` | Skip the SSL certificate check. | — |
+| `-?` | List available options and exit. | — |
+
+**Notes:**
+
+- Until the first successful connection, umrc-bridge gives up after 10 attempts regardless of `-R`.
+- `-S` only applies when SSL is enabled. The connection is still encrypted, but the host's identity is not verified. Use it only for testing or for a host with a self-signed certificate.
+
+### umrc-client
+
+| Option | Description | Usage |
+|--------|-------------|-------|
+| `-L` or `-LOCAL` | Launch in local mode as Sysop, without a drop file. Local mode implies `-NOTIMEOUT`. | — |
+| `-LCOLSn` | Specify column width (local mode only). | `-LCOLS132` for 132 columns |
+| `-LROWSn` | Specify row height (local mode only). | `-LROWS52` for 52 rows |
+| `-IPaddress` | Specify the user's IP address (no space after `-IP`). | `-IP123.4.56.78` |
+| `-SKIPMENU` | Skip the main menu on launch and place the user directly into their default chat room. When the user leaves chat, the door exits instead of returning to the menu. | — |
+| `-NOTIMEOUT` | While in chat, do not end the user's session when their time limit runs out. | — |
+| `-?` | Display the standard OpenDoors options and exit. (The uMRC options are the ones listed here.) | — |
+
+**Notes:**
+
+- With `-NOTIMEOUT`, your BBS will still enforce its own time limits, so check your BBS's documentation on user time options.
+- Other options, such as `-D` (drop file), `-SOCKET` and `-SILENT`, are handled by the OpenDoors library. See step 4 of the Install Instructions.

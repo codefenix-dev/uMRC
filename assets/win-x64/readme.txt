@@ -566,3 +566,58 @@ for SSH, see: https://shsbbs.net/faq.html
 Enjoy!
 
 See you in chat!
+
+
+
+Appendix A: Command Line Options
+
+umrc-bridge:
+
+   -V             Enable verbose logging. Display and log all packet strings.
+
+   -Rn            Maximum consecutive reconnect attempts after the connection
+                  to the host is lost. Default=0 (unlimited).
+                  Usage: -R30 ... give up after 30 failed attempts in a row.
+                  Note: until the first successful connection, umrc-bridge
+                  gives up after 10 attempts regardless of this option.
+
+   -Wn            Seconds to wait before each retry. Default=5.
+                  Usage: -W10 ... wait 10 seconds between attempts.
+
+   -S             Skip the SSL certificate check (only applies when SSL is
+                  enabled). The connection is still encrypted, but the
+                  host's identity is not verified. Use only for testing or
+                  for a host with a self-signed certificate.
+
+   -?             List available options and exit.
+
+
+umrc-client:
+
+   -L or -LOCAL   Launch in local mode as Sysop, without a drop file.
+                  Local mode implies -NOTIMEOUT.
+
+   -LCOLSn        Specify column width (local mode only).
+                  Usage: -LCOLS132 ... 132 columns
+
+   -LROWSn        Specify row height (local mode only).
+                  Usage: -LROWS52 ... 52 rows
+
+   -IPaddress     Specify the user's IP address (no space after "-IP").
+                  Usage: -IP123.4.56.78
+
+   -SKIPMENU      Skip the main menu on launch and place the user directly
+                  into their default chat room. When the user leaves chat,
+                  the door exits instead of returning to the menu.
+
+   -NOTIMEOUT     While in chat, do not end the user's session when their
+                  time limit runs out. Note that your BBS will still enforce
+                  its own time limits, so check your BBS's documentation on
+                  user time options.
+
+   -?             Display the standard OpenDoors options and exit. (The
+                  uMRC options are the ones listed above.)
+
+   Other options, such as -D (drop file), -SOCKET and -SILENT, are handled
+   by the OpenDoors library. See step 4 of the setup instructions.   
+   
