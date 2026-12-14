@@ -1084,7 +1084,6 @@ bool sendMsgPacket(SOCKET* sock, char* toUser, char* msgExt, char* toRoom, char*
  */
 void sendChatMessage(char* toUser, char* msgExt, char* toRoom, const char* prefix, char* bodyText) {
     size_t maxBodyPerChunk = MSG_LEN - 1; // message text always gets the full 140 chars, regardless of prefix length
-
     size_t total = strlen(bodyText);
     size_t offset = 0;
     do {
@@ -2502,7 +2501,9 @@ void doChatRoutines(char* input, char* previousInput) {
                 }
                 continue;
             }
-            else if (key >= 32 && key <= 125) { // allowed characters
+            else if ((key >= 32 && key <= 125) || // Allowed characters; lower ASCII minus ~
+                      key == -100                 // Char 156 = British pound symbol 
+                ) {
                 if (strlen(input) <= MSG_LEN_EXT) {
                     char tmpipt[MSG_LEN_EXT] = "";
                     _snprintf_s(tmpipt, MSG_LEN_EXT, -1, "%s%c", input, key);
@@ -2616,7 +2617,9 @@ void doChatRoutines(char* input, char* previousInput) {
                 }
                 tabLastResultLen = newLen;
             }
-            else if (key >= 32) {       // Just type the character that was typed...
+            // Just type the character that was typed...  
+            else if (key >= 32 ||   // Allowed characters; lower ASCII 
+                     key == -100) { // Char 156 = British pound symbol  
 
                 // mask displayed input if input string matches the following inputs:
                 if ((((_strnicmp(input, "/identify ", 10) == 0 ||
@@ -2858,11 +2861,11 @@ int main(int argc, char** argv)
             od_control.user_screen_length = atoi(argv[i] + 6);
         }
 
-        if (_strnicmp(argv[i], "-SKIPMENU", 9) == 0) {
+        if (_stricmp(argv[i], "-SKIPMENU") == 0) {
             skipmenu = true;
         }
 
-        if (_strnicmp(argv[i], "-NOTIMEOUT", 10) == 0) {
+        if (_stricmp(argv[i], "-NOTIMEOUT") == 0) {
             gNoTimeout = true;
         }
     }
