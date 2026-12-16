@@ -15,6 +15,8 @@
                   to cycle through available matches.
    |11LEFT|08/|11RIGHT|08 ... |07Change text color.
    |11F3|08/|11CTRL+R|08 .... |07Recall previous input.
+   |11F7|08/|11F8|08 ........ |07Scroll the nick list (shown with
+                  |15/|11toggle_nicks|07).
    |11ESC|08/|11END|08 ...... |07Clear input line.
    |11UP|08 ........... |07View mentions.
    |11PGUP|08 ......... |07View scrollback.

@@ -17,8 +17,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <shellapi.h>
-#include <sys/timeb.h>
+//#include <shellapi.h>
+//#include <sys/timeb.h>
 #pragma comment (lib, "Ws2_32.lib")
 #pragma comment (lib, "Mswsock.lib")
 #pragma comment (lib, "AdvApi32.lib")
@@ -556,20 +556,26 @@ void loadTheme() {
         strcpy_s(gBufferFg2, sizeof(gBufferFg2), BUFFER_FG_DEFAULT_2);
 
         int line1span = ((int)od_control.user_screenwidth) - 12 < 1 ? 1 : ((int)od_control.user_screenwidth) - 12;
-        _snprintf_s(gStatusThemeLine1, sizeof(gStatusThemeLine1), -1, "%s%suMRC %*s/help \x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), line1span, " " /*,, " " lineend, " "*/);
+        char* fg = pipeToAnsi(forecolorStr);;
+        char* bg = pipeToAnsi(backcolorStr);
+
+        _snprintf_s(gStatusThemeLine1, sizeof(gStatusThemeLine1), -1, "%s%suMRC %*s/help \x1b[40m", fg, bg, line1span, " ");
 
         if (od_control.user_screenwidth > 125) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:");
         }
         else if (od_control.user_screenwidth > 109) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:");
         }
         else if (od_control.user_screenwidth > 93) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:");
         }
         else {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:");
         }
+
+        free(fg);
+        free(bg);
 
         strcpy_s(gTopicBg1, sizeof(gTopicBg1), CURSOR_COLORS[backcolor]);
         strcpy_s(gTopicBg2, sizeof(gTopicBg2), CURSOR_COLORS[backcolor]);
@@ -1275,7 +1281,6 @@ bool sendMsgPacket(SOCKET* sock, char* toUser, char* msgExt, char* toRoom, char*
  */
 void sendChatMessage(char* toUser, char* msgExt, char* toRoom, const char* prefix, char* bodyText) {
     size_t maxBodyPerChunk = MSG_LEN - 1; // message text always gets the full 140 chars, regardless of prefix length
-
     size_t total = strlen(bodyText);
     size_t offset = 0;
     do {
@@ -2195,7 +2200,7 @@ void processServerMessage(char* svrmsg, char* toUser) {
         int act = 0;
         char** stat;
         int statCount = split(svrmsg+6, ' ', &stat);
-        if (statCount >= 3) {
+        if (statCount >= 4) {
             gBBSes = atoi(stat[0]);
             gRooms = atoi(stat[1]);
             gUsers = atoi(stat[2]);
@@ -2249,7 +2254,9 @@ void processCtcpCommand(char* body, char* toUser, char* fromUser) {
             _snprintf_s(repStr, sizeof(repStr), -1, "VERSION %s(%c) v%s.%s %s [%s]", TITLE, tolower(PLATFORM[0]), PROTOCOL_VERSION, UMRC_VERSION, LAST_CODE_CHANGE, AUTHOR_INITIALS);
         }
         else if (_strnicmp(cmdStr, "TIME", 4) == 0) {
-            _snprintf_s(repStr, sizeof(repStr), -1, "TIME %s ", getCtcpDatetime());
+            char* ctcptime = getCtcpDatetime();
+            _snprintf_s(repStr, sizeof(repStr), -1, "TIME %s ", ctcptime);
+            free(ctcptime);
         }
         else if (_strnicmp(cmdStr, "PING", 4) == 0) {
             // "PING" alone (4 chars, no trailing argument) is valid input --
@@ -2741,7 +2748,9 @@ void doChatRoutines(char* input, char* previousInput) {
                 }
                 continue;
             }
-            else if (key >= 32 && key <= 125) { // allowed characters
+            else if ((key >= 32 && key <= 125) || // Allowed characters; lower ASCII minus ~
+                      key == -100                 // Char 156 = British pound symbol 
+                ) {
                 if (strlen(input) <= MSG_LEN_EXT) {
                     char tmpipt[MSG_LEN_EXT] = "";
                     _snprintf_s(tmpipt, MSG_LEN_EXT, -1, "%s%c", input, key);
@@ -2855,7 +2864,9 @@ void doChatRoutines(char* input, char* previousInput) {
                 }
                 tabLastResultLen = newLen;
             }
-            else if (key >= 32) {       // Just type the character that was typed...
+            // Just type the character that was typed...  
+            else if (key >= 32 ||   // Allowed characters; lower ASCII 
+                     key == -100) { // Char 156 = British pound symbol  
 
                 // mask displayed input if input string matches the following inputs:
                 if ((((_strnicmp(input, "/identify ", 10) == 0 ||
@@ -3099,11 +3110,11 @@ int main(int argc, char** argv)
             od_control.user_screen_length = atoi(argv[i] + 6);
         }
 
-        if (_strnicmp(argv[i], "-SKIPMENU", 9) == 0) {
+        if (_stricmp(argv[i], "-SKIPMENU") == 0) {
             skipmenu = true;
         }
 
-        if (_strnicmp(argv[i], "-NOTIMEOUT", 10) == 0) {
+        if (_stricmp(argv[i], "-NOTIMEOUT") == 0) {
             gNoTimeout = true;
         }
     }
@@ -3272,7 +3283,7 @@ int main(int argc, char** argv)
             fgets(stats, 30, mrcstats);
             char** stat;
             int statCount = split(stats, ' ', &stat);
-            if (statCount >= 3) {
+            if (statCount >= 4) {
                 strcpy_s(bbses, sizeof(bbses), stat[0]);
                 strcpy_s(rooms, sizeof(rooms), stat[1]);
                 strcpy_s(users, sizeof(users), stat[2]);
@@ -3311,7 +3322,7 @@ int main(int argc, char** argv)
             fgets(stats, 30, mrcstats);
             char** stat;
             int statCount = split(stats, ' ', &stat);
-            if (statCount >= 3) {
+            if (statCount >= 4) {
                 strcpy_s(bbses, sizeof(bbses), stat[0]);
                 strcpy_s(rooms, sizeof(rooms), stat[1]);
                 strcpy_s(users, sizeof(users), stat[2]);

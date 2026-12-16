@@ -2,15 +2,17 @@ Change Log:
 
 v109 - TBA:
 
+  - New toggle-able nick list on the right side of the chat window.
+    Use /toggle_nicks to show/hide.
   - Unlimited minutes in local mode (-L).
   - New command line options umrc-client:
-	. -SKIPMENU ... bypasses the main menu on startup and drops the user
-	                directly into chat. New users still pick their options
-                        before entering.
-        . -NOTIMEOUT .. Prevent the remaining time from dropping below 60 while
+    . -SKIPMENU ... bypasses the main menu on startup and drops the user
+                    directly into chat. New users still pick their options
+                    before entering.
+    . -NOTIMEOUT .. Prevent the remaining time from dropping below 60 while
                         in chat, effectively disabling timeouts.
-	. -LCOLS ...... LOCAL mode terminal column width.
-	. -LROWS ...... LOCAL mode terminal row height.
+    . -LCOLS ...... LOCAL mode terminal column width.
+    . -LROWS ...... LOCAL mode terminal row height.
   - Optional dynamic themes implemented to span the width of the terminal
     automatically using a color of the user's choosing. 
     Example usage:

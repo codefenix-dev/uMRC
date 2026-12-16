@@ -9,6 +9,7 @@
  |15/|11me            |08:|07 Perform an action|08:|07            |15/|11me |15waves
  |15/|11motd          |08:|07 Display the Message of the Day
  |15/|11cls           |08:|07 Clear the chat area
+ |15/|11toggle_nicks  |08:|07 Show or hide the nick list sidebar
  |15/|11scroll |08or |11PGUP|08:|07 Scroll the chat window
  |15/|11mentions |08or |11UP|08:|07 Reset mention counter and review mentions
  |15/|11set           |08:|07 Edit settings |08(|07also|08: |15/|11nick |15/|11sound |15/|11theme|08)|07
@@ -17,3 +18,4 @@
 |09+-----{ |07See also|08: |15/|11help |15topics|07 for all local help topics |09}-----+
 |15Hotkeys:  |11TAB|08:|07 Auto-complete username  |11LEFT|08/|11RIGHT|08:|07 Change text color
         |11F3|08/|11^R|08:|07 Recall previous input      |11ESC|08/|11END|08:|07 Clear input line
+        |11F7|08/|11F8|08:|07 Scroll nick list

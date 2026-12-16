@@ -23,6 +23,7 @@ Pre-compiled binaries are also available for Linux, FreeBSD, and macOS, or may b
 - Password masking (e.g.: `/identify ********`)
 - Mention counter
 - Built-in chat and mention history scrollback (separate scrollback buffers for each)
+- Optional nick list sidebar (`/toggle_nicks`), scrolled independently with `F7`/`F8`
 - [Pipe code color](https://wiki.mysticbbs.com/doku.php?id=displaycodes#color_codes_pipe_colors) support
 - [CTCP command](https://en.wikipedia.org/wiki/Client-to-client_protocol) support
 - Various theme options
