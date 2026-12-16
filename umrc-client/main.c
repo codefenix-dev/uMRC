@@ -17,8 +17,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
-//#include <shellapi.h>
-//#include <sys/timeb.h>
+#include <shellapi.h>
+#include <sys/timeb.h>
 #pragma comment (lib, "Ws2_32.lib")
 #pragma comment (lib, "Mswsock.lib")
 #pragma comment (lib, "AdvApi32.lib")
@@ -56,6 +56,16 @@ bool gRoomTopicChanged = false;
 bool gLatencyChanged = false;
 bool gUserCountChanged = false;
 bool gMentionCountChanged = false;
+/* Nick list sidebar (see drawNickList()). */
+#define NICKLIST_WIDTH            22   // columns reserved at the right edge: separator + names + 1 spare column
+#define NICKLIST_MIN_SCREEN_WIDTH 70   // refuse to show the sidebar on terminals narrower than this
+#define NICKLIST_MAX_ROWS         255  // upper bound on visible names (a screen can't be taller than this)
+#define NICKLIST_SCROLL_STEP      3    // names scrolled per key press
+#define NICKLIST_KEY_UP           OD_KEY_F7   // hotkey: scroll the nick list up
+#define NICKLIST_KEY_DOWN         OD_KEY_F8   // hotkey: scroll the nick list down
+bool gNickListVisible = false;   // is the sidebar currently shown?
+bool gNickListChanged = false;   // set by the incoming-message thread when a new USERLIST arrives
+int gNickListScroll = 0;         // index of the first name shown in the sidebar
 bool gServerStatsChanged = false;
 bool gIsInChat = false;
 bool gIsChatPaused = false;
@@ -546,26 +556,20 @@ void loadTheme() {
         strcpy_s(gBufferFg2, sizeof(gBufferFg2), BUFFER_FG_DEFAULT_2);
 
         int line1span = ((int)od_control.user_screenwidth) - 12 < 1 ? 1 : ((int)od_control.user_screenwidth) - 12;
-        char* fg = pipeToAnsi(forecolorStr);;
-        char* bg = pipeToAnsi(backcolorStr);
-
-        _snprintf_s(gStatusThemeLine1, sizeof(gStatusThemeLine1), -1, "%s%suMRC %*s/help \x1b[40m", fg, bg, line1span, " ");
+        _snprintf_s(gStatusThemeLine1, sizeof(gStatusThemeLine1), -1, "%s%suMRC %*s/help \x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), line1span, " " /*,, " " lineend, " "*/);
 
         if (od_control.user_screenwidth > 125) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:          Rooms:");
         }
         else if (od_control.user_screenwidth > 109) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:         BBSes:");
         }
         else if (od_control.user_screenwidth > 93) {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:             Activity:");
         }
         else {
-            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", fg, bg, ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:");
+            _snprintf_s(gStatusThemeLine2, sizeof(gStatusThemeLine2), -1, "%s%s     %-*s\x1b[40m", pipeToAnsi(forecolorStr), pipeToAnsi(backcolorStr), ((int)od_control.user_screenwidth) - 5, "Users:          Latency:            Mentions:         Buffer:");
         }
-
-        free(fg);
-        free(bg);
 
         strcpy_s(gTopicBg1, sizeof(gTopicBg1), CURSOR_COLORS[backcolor]);
         strcpy_s(gTopicBg2, sizeof(gTopicBg2), CURSOR_COLORS[backcolor]);
@@ -803,8 +807,7 @@ void updateServerStats() {
  * sequence is still included in full (rather than dropped) -- this
  * avoids leaving a color code half-applied right at the cut point.
  */
-void dispEmuLimited(char* str, BOOL immediate) {
-    int maxVisible = od_control.user_screenwidth - 1;
+void dispEmuLimitedW(char* str, BOOL immediate, int maxVisible) {
     if (maxVisible < 0) {
         maxVisible = 0;
     }
@@ -841,9 +844,33 @@ void dispEmuLimited(char* str, BOOL immediate) {
         return;
     }
 
-    char truncated[PACKET_LEN] = "";
-    strncpy_s(truncated, sizeof(truncated), str, cutPoint);
+    // Heap buffer rather than a fixed array: pipe-code lines converted to ANSI
+    // can be longer than any fixed size we'd pick, and strncpy_s() with a count
+    // larger than the destination is fatal under the Windows CRT.
+    char* truncated = malloc((size_t)cutPoint + 1);
+    if (truncated == NULL) {
+        return;
+    }
+    memcpy(truncated, str, (size_t)cutPoint);
+    truncated[cutPoint] = '\0';
     od_disp_emu(truncated, immediate);
+    free(truncated);
+}
+
+/**
+ * Same as dispEmuLimitedW(), using the full terminal width (minus one column).
+ */
+void dispEmuLimited(char* str, BOOL immediate) {
+    dispEmuLimitedW(str, immediate, ((int)od_control.user_screenwidth) - 1);
+}
+
+/**
+ * Like dispEmuPipe(), but clips the visible text to maxVisible characters.
+ */
+void dispEmuPipeLimited(char* str, BOOL immediate, int maxVisible) {
+    char* ansi = pipeToAnsi(str);
+    dispEmuLimitedW(ansi, immediate, maxVisible);
+    free(ansi);
 }
 
 void drawStatusBar() {
@@ -863,6 +890,170 @@ void drawStatusBar() {
     updateMentions();
     updateBuffer(0);
     updateServerStats();
+}
+
+/**
+ * Width, in columns, of the area the chat text is allowed to use. This is the
+ * full terminal width unless the nick list sidebar is showing, in which case
+ * the sidebar's columns are reserved for it. The status bar and the input
+ * line always use the full width.
+ */
+int chatWidth() {
+    int w = (int)od_control.user_screenwidth;
+    if (gNickListVisible) {
+        w = w - NICKLIST_WIDTH;
+    }
+    return w;
+}
+
+/**
+ * Blanks one row of the chat area. Without the sidebar that's the whole row;
+ * with it, only the columns the chat text may use, so the sidebar is left alone.
+ */
+void clearChatRow(int row) {
+    od_set_cursor(row, 1);
+    if (!gNickListVisible) {
+        od_clr_line();
+        return;
+    }
+    char blanks[256] = "";
+    int w = chatWidth();
+    if (w > 255) {
+        w = 255;
+    }
+    if (w < 0) {
+        w = 0;
+    }
+    memset(blanks, ' ', (size_t)w);
+    blanks[w] = '\0';
+    dispEmuPipe("|07|16", TRUE);
+    od_disp_str(blanks);
+    od_set_cursor(row, 1);
+}
+
+/**
+ * Erases the columns the sidebar occupies (used when hiding it).
+ */
+void blankNickListArea() {
+    int rows = ((int)od_control.user_screen_length) - 3; // same rows as the chat area
+    int x0 = ((int)od_control.user_screenwidth) - NICKLIST_WIDTH + 1;
+    if (rows < 1 || x0 < 1) {
+        return;
+    }
+    char blanks[NICKLIST_WIDTH + 1] = "";
+    memset(blanks, ' ', NICKLIST_WIDTH - 1); // stop short of the last column
+    blanks[NICKLIST_WIDTH - 1] = '\0';
+    dispEmuPipe("|07|16", TRUE);
+    for (int r = 1; r <= rows; r++) {
+        od_set_cursor(r, x0);
+        od_disp_str(blanks);
+    }
+}
+
+/**
+ * Draws the nick list sidebar down the right-hand side of the chat area,
+ * from the current USERLIST roster and the current scroll position. Does
+ * nothing if the sidebar is hidden. Like everything else that draws, this
+ * must only be called from the main (input) thread; the incoming-message
+ * thread just sets gNickListChanged.
+ *
+ * Layout (x0 = first sidebar column; the last screen column is left empty):
+ *   row 1        : header with the user count
+ *   rows 2..end  : one name per row, own name highlighted
+ *   separator    : a vertical line in column x0, which doubles as the
+ *                  "more above" / "more below" indicator on the first/last row
+ */
+void drawNickList() {
+    if (!gNickListVisible) {
+        return;
+    }
+    const int rows = ((int)od_control.user_screen_length) - 3;
+    const int screenW = (int)od_control.user_screenwidth;
+    if (rows < 3 || screenW < NICKLIST_WIDTH + 20) {
+        return;
+    }
+    const int x0 = screenW - NICKLIST_WIDTH + 1;
+    const int textWidth = NICKLIST_WIDTH - 3;
+    int visible = rows - 1; // row 1 is the header
+    if (visible > NICKLIST_MAX_ROWS) {
+        visible = NICKLIST_MAX_ROWS;
+    }
+
+    // Copy just the slice we need while holding the lock, then draw after
+    // releasing it; the roster gets swapped out by the incoming thread.
+    char names[NICKLIST_MAX_ROWS][32];
+    int total = 0;
+    int count = 0;
+    EnterCriticalSection(&gChattersLock);
+    total = gChatterCount;
+    int maxScroll = (total > visible) ? (total - visible) : 0;
+    if (gNickListScroll > maxScroll) {
+        gNickListScroll = maxScroll;
+    }
+    if (gNickListScroll < 0) {
+        gNickListScroll = 0;
+    }
+    count = total - gNickListScroll;
+    if (count > visible) {
+        count = visible;
+    }
+    for (int i = 0; i < count; i++) {
+        strncpy_s(names[i], sizeof(names[i]), gChattersInRoom[gNickListScroll + i], -1);
+        for (char* c = names[i]; *c != '\0'; c++) { // names come off the wire; never draw control characters
+            if ((unsigned char)*c < 32 || (unsigned char)*c > 126) {
+                *c = '?';
+            }
+        }
+    }
+    LeaveCriticalSection(&gChattersLock);
+
+    const bool moreAbove = gNickListScroll > 0;
+    const bool moreBelow = (gNickListScroll + count) < total;
+
+    // Header
+    char hdr[64] = "";
+    _snprintf_s(hdr, sizeof(hdr), -1, "|15Users |08(|07%d|08)", total);
+    int hdrPad = textWidth - strLenWithoutPipecodes(hdr);
+    if (hdrPad < 0) {
+        hdrPad = 0;
+    }
+    char pad[NICKLIST_WIDTH + 1] = "";
+    memset(pad, ' ', (size_t)hdrPad);
+    pad[hdrPad] = '\0';
+    od_set_cursor(1, x0);
+    dispEmuPipe(moreAbove ? "|11|16\030" : "|08|16\263", TRUE);
+    od_disp_str(" ");
+    dispEmuPipe(hdr, TRUE);
+    dispEmuPipe("|07|16", TRUE);
+    od_disp_str(pad);
+
+    // Names
+    for (int r = 0; r < visible; r++) {
+        od_set_cursor(r + 2, x0);
+        dispEmuPipe((r == visible - 1 && moreBelow) ? "|11|16\031" : "|08|16\263", TRUE);
+        char cell[64] = "";
+        if (r < count) {
+            bool isMe = _stricmp(names[r], user.chatterName) == 0;
+            dispEmuPipe(isMe ? "|15|16" : "|07|16", TRUE);
+            _snprintf_s(cell, sizeof(cell), -1, " %-*.*s", textWidth, textWidth, names[r]);
+        }
+        else {
+            dispEmuPipe("|07|16", TRUE);
+            _snprintf_s(cell, sizeof(cell), -1, " %-*s", textWidth, "");
+        }
+        od_disp_str(cell);
+    }
+}
+
+/**
+ * Scrolls the nick list by delta names (negative = up) and redraws it.
+ */
+void scrollNickList(int delta) {
+    if (!gNickListVisible) {
+        return;
+    }
+    gNickListScroll = gNickListScroll + delta; // drawNickList() clamps to the valid range
+    drawNickList();
 }
 
 /**
@@ -1084,6 +1275,7 @@ bool sendMsgPacket(SOCKET* sock, char* toUser, char* msgExt, char* toRoom, char*
  */
 void sendChatMessage(char* toUser, char* msgExt, char* toRoom, const char* prefix, char* bodyText) {
     size_t maxBodyPerChunk = MSG_LEN - 1; // message text always gets the full 140 chars, regardless of prefix length
+
     size_t total = strlen(bodyText);
     size_t offset = 0;
     do {
@@ -1161,12 +1353,18 @@ void scrollToScrollbackSection(char** scrollLines, int start, int end, int heigh
     _snprintf_s(startcolor, sizeof(startcolor), -1, "|%02d|%02d", fg, bg);
 
     for (int i = start; i < end && row < height; i++) {
-        od_set_cursor(row, 1);
-        od_clr_line();
+        clearChatRow(row);
         if (i == start) {
             dispEmuPipe(startcolor, TRUE);
         }
-        dispEmuPipe(scrollLines[i], TRUE);
+        if (gNickListVisible) {
+            // Lines wrapped before the sidebar was shown can be wider than the
+            // chat area now is; clip them so they never draw over the sidebar.
+            dispEmuPipeLimited(scrollLines[i], TRUE, chatWidth() - 1);
+        }
+        else {
+            dispEmuPipe(scrollLines[i], TRUE);
+        }
         row = row + 1;
     }
 }
@@ -1184,6 +1382,7 @@ void scrollToLatest() {
     }
     scrollToScrollbackSection(scrollLines, scrollPos, scrollLineCount, height);
     freeSplitResult(scrollLines, scrollLineCount);
+    drawNickList(); // no-op unless the sidebar is showing
 }
 
 void print_centered(const char* str, int total_width) {
@@ -1222,9 +1421,8 @@ void enterScrollBack(int initialScroll, int mode) {
     }
 
     // Clear the visible chat window before displaying the scrollback
-    for (int i = 0; i < height; i++) {
-        od_set_cursor(i, 1);
-        od_clr_line();
+    for (int i = 1; i < height; i++) {
+        clearChatRow(i);
     }
     
     od_set_cursor(od_control.user_screen_length, 1); // input line
@@ -1385,8 +1583,9 @@ void displayMessage(char* msg, bool mention) {
     _snprintf_s(timeStamp, sizeof(timeStamp), -1, (mention ? "|00|23%s|26\x1b[5m\376\x1b[0m|07" : "|08|16%s|07 "), tmpstmp);
     free(tmpstmp);
     strcpy_s(copyMsg, sizeof(copyMsg), msg);
+    const int cw = chatWidth(); // usable chat width (narrower while the nick list is showing)
 
-    if (strLenWithoutPipecodes(copyMsg) >= (od_control.user_screenwidth - 7)) {
+    if (strLenWithoutPipecodes(copyMsg) >= (cw - 7)) {
 
         // This code wraps the text neatly if it's too long for the terminal width,
         // by breaking it apart word by word and building a new string, calculating 
@@ -1408,13 +1607,13 @@ void displayMessage(char* msg, bool mention) {
         while (token != NULL) {
             bool breakUpLongToken = false;
             tokenLen = strLenWithoutPipecodes(token);
-            if (tokenLen > od_control.user_screenwidth - 8) { // single word is longer than the terminal width
+            if (tokenLen > cw - 8) { // single word is longer than the terminal width
                 breakUpLongToken = true;                      // so it needs broken up down below.
             }
             else {
                 linelen = linelen + tokenLen + 1;
             }
-            if (!breakUpLongToken && (linelen > (od_control.user_screenwidth - 8))) {
+            if (!breakUpLongToken && (linelen > (cw - 8))) {
                 wrapAppend(wrappedMsg, sizeof(wrappedMsg), &wrappedLen, "\r\n      \300");
                 linelen = 3 + (tokenLen + 1);
             }
@@ -1436,7 +1635,7 @@ void displayMessage(char* msg, bool mention) {
                 // the old 100-byte tkn1/tkn2/tkn3 buffers could be.
                 wrapAppend(wrappedMsg, sizeof(wrappedMsg), &wrappedLen, "\r\n      \300 ");
                 char* remainder = token;
-                int chunkWidth = od_control.user_screenwidth - 9;
+                int chunkWidth = cw - 9;
                 if (chunkWidth < 1) { chunkWidth = 1; } // pathologically narrow terminal -- always make progress
                 while (strLenWithoutPipecodes(remainder) > chunkWidth) {
                     char chunk[MSG_LEN] = "";
@@ -1468,7 +1667,7 @@ void displayMessage(char* msg, bool mention) {
         addToScrollBack(dispMsg, 1);
     }
     if (!gIsChatPaused) {
-		od_scroll(1, 1, od_control.user_screenwidth, od_control.user_screen_length - 3, countOfChars(dispMsg, '\n') + 1, 0);
+		od_scroll(1, 1, cw, od_control.user_screen_length - 3, countOfChars(dispMsg, '\n') + 1, 0);
 		od_set_cursor(od_control.user_screen_length - (2 + countOfChars(dispMsg, '\n') + 1), 1);
 		dispEmuPipe(dispMsg, TRUE);
     }
@@ -1681,6 +1880,32 @@ void displayFile(char* filename, bool autopause) {
     }
 }
 
+/**
+ * Shows or hides the nick list sidebar and repaints the chat area at its new width.
+ */
+void toggleNickList() {
+    if (!gNickListVisible && ((int)od_control.user_screenwidth) < NICKLIST_MIN_SCREEN_WIDTH) {
+        char msg[100] = "";
+        _snprintf_s(msg, sizeof(msg), -1, "|15* |14The nick list needs a terminal at least %d columns wide", NICKLIST_MIN_SCREEN_WIDTH);
+        displayMessage(msg, false);
+        return;
+    }
+    gIsChatPaused = true; // hold incoming messages (they go straight to the scrollback) while we repaint
+    if (gNickListVisible) {
+        gNickListVisible = false;
+        blankNickListArea();
+    }
+    else {
+        gNickListVisible = true;
+        gNickListScroll = 0;
+    }
+    scrollToLatest(); // repaints the chat area at its new width, and the sidebar if it's showing
+    gIsChatPaused = false;
+    drawStatusBar();
+    resetInputLine();
+    od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
+}
+
 void processUserCommand(char* cmd, char* params) {
     char prefix[80] = "";
     if (_stricmp(cmd, "quit") == 0 || _stricmp(cmd, "q") == 0) {
@@ -1813,6 +2038,7 @@ void processUserCommand(char* cmd, char* params) {
     }
     else if (_stricmp(cmd, "redraw") == 0) {
         drawStatusBar();
+        drawNickList();
         displayMessage("|15* |14Status bar redrawn", false);
     }
     else if (_stricmp(cmd, "scroll") == 0) {
@@ -1840,6 +2066,9 @@ void processUserCommand(char* cmd, char* params) {
             loadTheme();
             drawStatusBar();
         }
+    }
+    else if (_stricmp(cmd, "toggle_nicks") == 0) {
+        toggleNickList();
     }
     else if (_stricmp(cmd, "cls") == 0) {
         gIsChatPaused = true;
@@ -1948,6 +2177,7 @@ void processServerMessage(char* svrmsg, char* toUser) {
         LeaveCriticalSection(&gChattersLock);
         freeSplitResult(oldChatters, oldCount);
         gUserCountChanged = true;
+        gNickListChanged = true; // the main thread redraws the sidebar (if it's showing)
     }
     else if (strncmp(svrmsg, "LATENCY", cmdsep) == 0) {
         strncpy_s(gLatency, sizeof(gLatency), (svrmsg + argpos), -1);
@@ -1965,7 +2195,7 @@ void processServerMessage(char* svrmsg, char* toUser) {
         int act = 0;
         char** stat;
         int statCount = split(svrmsg+6, ' ', &stat);
-        if (statCount >= 4) {
+        if (statCount >= 3) {
             gBBSes = atoi(stat[0]);
             gRooms = atoi(stat[1]);
             gUsers = atoi(stat[2]);
@@ -2019,9 +2249,7 @@ void processCtcpCommand(char* body, char* toUser, char* fromUser) {
             _snprintf_s(repStr, sizeof(repStr), -1, "VERSION %s(%c) v%s.%s %s [%s]", TITLE, tolower(PLATFORM[0]), PROTOCOL_VERSION, UMRC_VERSION, LAST_CODE_CHANGE, AUTHOR_INITIALS);
         }
         else if (_strnicmp(cmdStr, "TIME", 4) == 0) {
-            char* ctcptime = getCtcpDatetime();
-            _snprintf_s(repStr, sizeof(repStr), -1, "TIME %s ", ctcptime);
-            free(ctcptime);
+            _snprintf_s(repStr, sizeof(repStr), -1, "TIME %s ", getCtcpDatetime());
         }
         else if (_strnicmp(cmdStr, "PING", 4) == 0) {
             // "PING" alone (4 chars, no trailing argument) is valid input --
@@ -2290,6 +2518,10 @@ void doChatRoutines(char* input, char* previousInput) {
             updateServerStats();
             gServerStatsChanged = false;
         }
+        if (gNickListChanged) {
+            gNickListChanged = false;
+            drawNickList(); // no-op unless the sidebar is showing
+        }
         // Right after a message, don't wait: more may be queued, and a burst
         // like /bbses or !list would otherwise come out 25 ms per line.
         if (od_get_input(&InputEvent, shown ? 0 : 25, GETIN_NORMAL) == FALSE) {
@@ -2432,6 +2664,14 @@ void doChatRoutines(char* input, char* previousInput) {
                 updateMentions();
                 break;
 
+            case NICKLIST_KEY_UP:
+                scrollNickList(-NICKLIST_SCROLL_STEP);
+                break;
+
+            case NICKLIST_KEY_DOWN:
+                scrollNickList(NICKLIST_SCROLL_STEP);
+                break;
+
             case OD_KEY_F3:
                 if (strlen(previousInput) <= 0) {
                     break;
@@ -2501,9 +2741,7 @@ void doChatRoutines(char* input, char* previousInput) {
                 }
                 continue;
             }
-            else if ((key >= 32 && key <= 125) || // Allowed characters; lower ASCII minus ~
-                      key == -100                 // Char 156 = British pound symbol 
-                ) {
+            else if (key >= 32 && key <= 125) { // allowed characters
                 if (strlen(input) <= MSG_LEN_EXT) {
                     char tmpipt[MSG_LEN_EXT] = "";
                     _snprintf_s(tmpipt, MSG_LEN_EXT, -1, "%s%c", input, key);
@@ -2617,9 +2855,7 @@ void doChatRoutines(char* input, char* previousInput) {
                 }
                 tabLastResultLen = newLen;
             }
-            // Just type the character that was typed...  
-            else if (key >= 32 ||   // Allowed characters; lower ASCII 
-                     key == -100) { // Char 156 = British pound symbol  
+            else if (key >= 32) {       // Just type the character that was typed...
 
                 // mask displayed input if input string matches the following inputs:
                 if ((((_strnicmp(input, "/identify ", 10) == 0 ||
@@ -2666,6 +2902,8 @@ bool enterChat() {
     struct addrinfo* mhResult = NULL, * ptrMh = NULL, mrcHost;
 
     drawStatusBar();
+    gNickListScroll = 0;
+    drawNickList(); // no-op unless the sidebar is already showing (it persists between chat sessions)
     displayMessage("Starting up...", false);
 #if defined(WIN32) || defined(_MSC_VER)    
     WSADATA wsaData;
@@ -2861,11 +3099,11 @@ int main(int argc, char** argv)
             od_control.user_screen_length = atoi(argv[i] + 6);
         }
 
-        if (_stricmp(argv[i], "-SKIPMENU") == 0) {
+        if (_strnicmp(argv[i], "-SKIPMENU", 9) == 0) {
             skipmenu = true;
         }
 
-        if (_stricmp(argv[i], "-NOTIMEOUT") == 0) {
+        if (_strnicmp(argv[i], "-NOTIMEOUT", 10) == 0) {
             gNoTimeout = true;
         }
     }
@@ -3034,7 +3272,7 @@ int main(int argc, char** argv)
             fgets(stats, 30, mrcstats);
             char** stat;
             int statCount = split(stats, ' ', &stat);
-            if (statCount >= 4) {
+            if (statCount >= 3) {
                 strcpy_s(bbses, sizeof(bbses), stat[0]);
                 strcpy_s(rooms, sizeof(rooms), stat[1]);
                 strcpy_s(users, sizeof(users), stat[2]);
@@ -3073,7 +3311,7 @@ int main(int argc, char** argv)
             fgets(stats, 30, mrcstats);
             char** stat;
             int statCount = split(stats, ' ', &stat);
-            if (statCount >= 4) {
+            if (statCount >= 3) {
                 strcpy_s(bbses, sizeof(bbses), stat[0]);
                 strcpy_s(rooms, sizeof(rooms), stat[1]);
                 strcpy_s(users, sizeof(users), stat[2]);
