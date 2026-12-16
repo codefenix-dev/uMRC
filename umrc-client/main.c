@@ -17,12 +17,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
-//#include <shellapi.h>
-//#include <sys/timeb.h>
 #pragma comment (lib, "Ws2_32.lib")
 #pragma comment (lib, "Mswsock.lib")
 #pragma comment (lib, "AdvApi32.lib")
-#pragma comment (lib, "shell32.lib")
 
 CRITICAL_SECTION gChattersLock;
 #else
@@ -66,6 +63,7 @@ bool gMentionCountChanged = false;
 bool gNickListVisible = false;   // is the sidebar currently shown?
 bool gNickListChanged = false;   // set by the incoming-message thread when a new USERLIST arrives
 int gNickListScroll = 0;         // index of the first name shown in the sidebar
+
 bool gServerStatsChanged = false;
 bool gIsInChat = false;
 bool gIsChatPaused = false;
@@ -861,6 +859,35 @@ void dispEmuLimitedW(char* str, BOOL immediate, int maxVisible) {
     truncated[cutPoint] = '\0';
     od_disp_emu(truncated, immediate);
     free(truncated);
+
+    // The text past the cut is dropped, but its color changes must still be sent:
+    // the next row (a wrapped continuation line) continues in whatever color this
+    // line ended in, which may have been set inside the part we cut off.
+    char* sgr = malloc(strlen(str + cutPoint) + 1);
+    if (sgr != NULL) {
+        size_t n = 0;
+        for (const char* pc = str + cutPoint; *pc != '\0'; pc++) {
+            if (*pc == '\x1b' && *(pc + 1) == '[') {
+                const char* q = pc + 2;
+                while (*q != '\0' && !isalpha((unsigned char)*q)) {
+                    q++;
+                }
+                if (*q == '\0') {
+                    break;
+                }
+                if (*q == 'm') { // only color/attribute sequences
+                    memcpy(sgr + n, pc, (size_t)(q - pc) + 1);
+                    n += (size_t)(q - pc) + 1;
+                }
+                pc = q;
+            }
+        }
+        sgr[n] = '\0';
+        if (n > 0) {
+            od_disp_emu(sgr, immediate);
+        }
+        free(sgr);
+    }
 }
 
 /**
@@ -932,7 +959,7 @@ void clearChatRow(int row) {
     }
     memset(blanks, ' ', (size_t)w);
     blanks[w] = '\0';
-    dispEmuPipe("|07|16", TRUE);
+   // dispEmuPipe("|07|16", TRUE);
     od_disp_str(blanks);
     od_set_cursor(row, 1);
 }
@@ -1328,10 +1355,11 @@ void scrollToScrollbackSection(char** scrollLines, int start, int end, int heigh
     int row = 1;
     int fg = 7;
     int bg = 16;
+    char startcolor[10] = "";
 
     // find the last colors used before this point in the buffer
     for (int i = start; i >= 0; i--) {        
-        for (int ii = (int)strlen(scrollLines[i])-2; ii >= 5; ii--) {
+        for (int ii = (int)strlen(scrollLines[i]) - 2; ii >= 5; ii--) {
             if (scrollLines[i][ii] == '|' && ii < ((int)strlen(scrollLines[i]) - 2)) { // check the next 2 characters for digits
                 if (isdigit(scrollLines[i][ii + 1]) && isdigit(scrollLines[i][ii + 2])) {
                     int pcci = 0;
@@ -1354,9 +1382,7 @@ void scrollToScrollbackSection(char** scrollLines, int start, int end, int heigh
             break;
         }
     }
-    char startcolor[10] = "";
     _snprintf_s(startcolor, sizeof(startcolor), -1, "|%02d|%02d", fg, bg);
-
     for (int i = start; i < end && row < height; i++) {
         clearChatRow(row);
         if (i == start) {
@@ -1613,7 +1639,7 @@ void displayMessage(char* msg, bool mention) {
             bool breakUpLongToken = false;
             tokenLen = strLenWithoutPipecodes(token);
             if (tokenLen > cw - 8) { // single word is longer than the terminal width
-                breakUpLongToken = true;                      // so it needs broken up down below.
+                breakUpLongToken = true; // so it needs broken up down below.
             }
             else {
                 linelen = linelen + tokenLen + 1;
