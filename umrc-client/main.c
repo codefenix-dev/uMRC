@@ -2128,6 +2128,11 @@ void processUserCommand(char* cmd, char* params) {
         resetInputLine();
         od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
     }
+    else if (_stricmp(cmd, "client_version") == 0) {        
+        char verStr[80] = "";
+        _snprintf_s(verStr, sizeof(verStr), -1, "|15* |07VERSION %s(%c) v%s.%s %s [%s]", TITLE, tolower(PLATFORM[0]), PROTOCOL_VERSION, UMRC_VERSION, LAST_CODE_CHANGE, AUTHOR_INITIALS);
+        displayMessage(verStr, false);
+    }
 
     // Any other server command goes straight to the server and processed there.
     // If the server received an invalid command, it will let the user know.
