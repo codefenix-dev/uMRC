@@ -1220,6 +1220,7 @@ void enterChatterSettings(char* quitToWhere) {
 
         case '8':
             user.showNicks = !user.showNicks;
+            gNickListVisible = user.showNicks;
             changesMade = true;
             od_printf("`bright white`Nick list is now `bright yellow`%s``", user.showNicks ? "ON" : "OFF");
             doPause();
