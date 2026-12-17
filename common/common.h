@@ -21,7 +21,7 @@
 #define UMRC_VERSION "109"
 #define YEAR_AND_AUTHOR "2026 Craig Hendricks (aka Codefenix)"
 #define AUTHOR_INITIALS "cf" // alias initials
-#define LAST_CODE_CHANGE "2026-12-16"
+#define LAST_CODE_CHANGE "2026-12-17"
 
 
 // These defaults should remain the same, and
@@ -186,6 +186,9 @@ struct userdata {
     char joinMessage[50];
     char exitMessage[50];
     char theme[20];
+    char padding[2];       // the old implicit tail padding, made explicit so no existing offsets move
+    bool showNicks;        // nick list sidebar shown (first byte beyond what pre-showNicks files contain)
+    char reserved[15];     // spare room for future flags; keeps the file size stable
 };
 
 void writeToLog(char* msg, char* source, char* user);

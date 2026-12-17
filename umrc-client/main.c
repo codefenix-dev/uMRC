@@ -959,7 +959,6 @@ void clearChatRow(int row) {
     }
     memset(blanks, ' ', (size_t)w);
     blanks[w] = '\0';
-   // dispEmuPipe("|07|16", TRUE);
     od_disp_str(blanks);
     od_set_cursor(row, 1);
 }
@@ -1143,11 +1142,14 @@ void enterChatterSettings(char* quitToWhere) {
         od_printf("``\r\n");
 
         od_printf(" `bright magenta`7`bright white`) `white`Theme:         `bright white`%s\r\n", user.theme);
+
+        od_printf(" `bright magenta`8`bright white`) `white`Show nicks:    %s\r\n", user.showNicks ? "`bright white`ON" : "`bright black`OFF");
+
         od_printf("``\r\n");
         od_printf(" `bright green`Q`bright white`) `white`Quit to %s", quitToWhere);
         od_printf("``\r\n\r\n> ");
 
-        switch (od_get_answer("1234567Q")) {
+        switch (od_get_answer("12345678Q")) {
         case '1':
             if (editDisplayName("settings menu") > 0) {
                 changesMade = true;
@@ -1214,6 +1216,13 @@ void enterChatterSettings(char* quitToWhere) {
             strcpy_s(user.theme, sizeof(user.theme), pickedTheme);
             changesMade = true;
             loadTheme();
+            break;
+
+        case '8':
+            user.showNicks = !user.showNicks;
+            changesMade = true;
+            od_printf("`bright white`Nick list is now `bright yellow`%s``", user.showNicks ? "ON" : "OFF");
+            doPause();
             break;
 
         case 'Q':
@@ -1930,6 +1939,8 @@ void toggleNickList() {
         gNickListVisible = true;
         gNickListScroll = 0;
     }
+    user.showNicks = gNickListVisible; // remember the choice for next time
+    saveUser(&user, gUserDataFile);
     scrollToLatest(); // repaints the chat area at its new width, and the sidebar if it's showing
     gIsChatPaused = false;
     drawStatusBar();
@@ -2512,7 +2523,7 @@ void doChatRoutines(char* input, char* previousInput) {
     int tabSearchStart = 0;           // column in `input` where that prefix began
     int tabMatchIndex = -1;           // roster index of the currently-shown match, so the next press can continue from there   
     int tabLastResultLen = 0;   // add alongside the other tab state, reset to 0 whenever tabActive becomes false
-    char key = ' ';
+    unsigned char key = ' ';
     tODInputEvent InputEvent;
     while (true) {
 
@@ -2734,8 +2745,16 @@ void doChatRoutines(char* input, char* previousInput) {
             }
 
         }
-        else if (InputEvent.EventType == EVENT_CHARACTER) {
-            key = InputEvent.chKeyPress;
+        else if (InputEvent.EventType == EVENT_CHARACTER) {            
+            key = (unsigned char)InputEvent.chKeyPress;
+
+            if (key == 0xC2) { // first byte of a UTF-8 £ (C2 A3); never typed on its own
+                continue;
+            }
+            else if (key == 0xA3) { // Latin-1 / second byte of UTF-8
+                key = 0x9C;         // British pound symbol  CP437 156
+            }
+
             if (key != 9) { tabActive = false; }   // only a repeat TAB should leave it set
             updateInput = true;
             time(&gLastActTm);
@@ -2775,7 +2794,7 @@ void doChatRoutines(char* input, char* previousInput) {
                 continue;
             }
             else if ((key >= 32 && key <= 125) || // Allowed characters; lower ASCII minus ~
-                      key == -100                 // Char 156 = British pound symbol 
+                      key == 0x9C                 // British pound symbol  CP437 156
                 ) {
                 if (strlen(input) <= MSG_LEN_EXT) {
                     char tmpipt[MSG_LEN_EXT] = "";
@@ -2892,7 +2911,7 @@ void doChatRoutines(char* input, char* previousInput) {
             }
             // Just type the character that was typed...  
             else if (key >= 32 ||   // Allowed characters; lower ASCII 
-                     key == -100) { // Char 156 = British pound symbol  
+                     key == 0x9C) { // Char 156 = British pound symbol  
 
                 // mask displayed input if input string matches the following inputs:
                 if ((((_strnicmp(input, "/identify ", 10) == 0 ||
@@ -2918,6 +2937,7 @@ bool enterChat() {
     if (strlen(user.theme) == 0) {
         strcpy_s(user.theme, sizeof(user.theme), "default.ans");
     }
+    gNickListVisible = user.showNicks;
     loadTheme();  
     loadTwits();
     od_disp_emu("\x1b[?25l", TRUE); // disable the blinking cursor.. don't need it since we're going to make our own..
@@ -3220,6 +3240,7 @@ int main(int argc, char** argv)
         user.chatterNameBgColor = 16;
         strcpy_s(user.defaultRoom, sizeof(user.defaultRoom), DEFAULT_ROOM);
         stripPipeCodes(user.defaultRoom);
+        user.showNicks = false;
 
         // Reserved words
         // Usernames: SERVER, CLIENT and NOTME must be blacklisted 
@@ -3286,7 +3307,6 @@ int main(int argc, char** argv)
     }
     else {
         _snprintf_s(gDisplayChatterName, sizeof(gDisplayChatterName), -1, "|%02d|%02d%c|%02d|%02d%s%s", user.chatterNamePrefixFgColor, user.chatterNamePrefixBgColor, user.chatterNamePrefix, user.chatterNameFgColor, user.chatterNameBgColor, user.chatterName, user.chatterNameSuffix);
-        //od_printf("Existing user data LOADED.\r\n\r\n");
     }
 
     if (strlen(user.theme) == 0) {

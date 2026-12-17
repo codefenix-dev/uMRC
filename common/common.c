@@ -5,6 +5,7 @@
  */
 
 
+#include <stddef.h>
 #include "common.h"
 
 void writeToLog(char* msg, char* source, char* user) {
@@ -381,8 +382,19 @@ int loadUser(struct userdata* data, char* filename) {
     if (infile == NULL) {
         return 1;
     }
-    fread(data, sizeof(struct userdata), 1, infile);
+    // User files only ever grow by appending members to struct userdata, so a
+    // file written by an older version is shorter than the struct. Start from
+    // zeroes, read whatever bytes the file has, and give any member the file was
+    // too short to contain its default. (Don't rely on fread() with a single
+    // element for this: a short read leaves the rest of the struct to whatever
+    // the caller's buffer already held, and the standard calls the partially
+    // read element's contents indeterminate.)
+    memset(data, 0, sizeof(struct userdata));
+    size_t got = fread(data, 1, sizeof(struct userdata), infile);
     fclose(infile);
+    if (got < offsetof(struct userdata, showNicks) + sizeof(data->showNicks)) {
+        data->showNicks = false;
+    }
     return 0;
 }
 
