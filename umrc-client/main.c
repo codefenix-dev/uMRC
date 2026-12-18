@@ -1280,6 +1280,12 @@ bool sendCtcpPacket(SOCKET* sock, char* target, char* p, char* data) {
     char* tmppkt = createPacket(user.chatterName, gFromSite, CTCP_ROOM, target, "", CTCP_ROOM, ctcpstr);
     strcpy_s(packet, PACKET_LEN, tmppkt);
     free(tmppkt);
+
+    // wait a beat if querying oneself or the room, to prevent "Message flooding"
+    if (_stricmp(user.chatterName, target) == 0 || strlen(target)==0) {
+        od_sleep(400);
+    }
+
     iResult = send(*sock, packet, (int)strlen(packet), 0);
     if (iResult == SOCKET_ERROR) {
         char logstring[1024] = "";
@@ -2130,8 +2136,14 @@ void processUserCommand(char* cmd, char* params) {
     }
     else if (_stricmp(cmd, "client_version") == 0) {        
         char verStr[80] = "";
-        _snprintf_s(verStr, sizeof(verStr), -1, "|15* |07VERSION %s(%c) v%s.%s %s [%s]", TITLE, tolower(PLATFORM[0]), PROTOCOL_VERSION, UMRC_VERSION, LAST_CODE_CHANGE, AUTHOR_INITIALS);
-        displayMessage(verStr, false);
+        _snprintf_s(verStr, sizeof(verStr), -1, "|14* |15%s v%s.%s (%s %s) %s [%s]", TITLE, PROTOCOL_VERSION, UMRC_VERSION, PLATFORM, ARC, LAST_CODE_CHANGE, AUTHOR_INITIALS);
+        if (_stricmp(params, "$") == 0) {
+            _snprintf_s(prefix, sizeof(prefix), -1, "%s ", gDisplayChatterName);
+            sendChatMessage("", "", gRoom, prefix, verStr);
+        }
+        else {
+            displayMessage(verStr, false);
+        }
     }
 
     // Any other server command goes straight to the server and processed there.

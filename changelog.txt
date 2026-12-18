@@ -1,6 +1,6 @@
 Change Log:
 
-v109 - TBA:
+v109 - December 18, 2026:
 
   - New toggle-able nick list on the right side of the chat window.
     Use /toggle_nicks to show/hide. Setting saves to userdata file.
@@ -15,8 +15,14 @@ v109 - TBA:
     . -LROWS ...... LOCAL mode terminal row height.
   - Optional dynamic themes implemented to span the width of the terminal
     automatically using a color of the user's choosing. 
-    Example usage:
-        /theme *blue
+    Example usage: /theme *blue
+  - umrc-client will now let you type a British pound sign (£) while in chat,
+    and recognizes both CP437 and UTF8 versions of the character. At the time
+    of this writing, the character gets stripped by the MRC host when sent
+    out to other clients due to extended ASCII not being supported by the MRC
+    protocol, but if/when the protocol allows it, uMRC will be ready.
+  - /client_version chat command reports uMRC client version info. Adding $
+    to the end shares it to the room. Example usage: /client_version $
 
 v108 - November 1, 2026:
 

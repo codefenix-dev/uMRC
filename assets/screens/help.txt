@@ -13,7 +13,7 @@
  |15/|11scroll |08or |11PGUP|08:|07 Scroll the chat window
  |15/|11mentions |08or |11UP|08:|07 Reset mention counter and review mentions
  |15/|11set           |08:|07 Edit settings |08(|07also|08: |15/|11nick |15/|11sound |15/|11theme|08)|07
- |15/|11client_version|08:|07 Display uMRC client version info
+ |15/|11client_version|08:|07 uMRC client version info |08(|07|15$ |07shares to room|08)
  |15/|11?             |08:|07 Show list of |15SERVER commands
  |15/|11quit |08or |07/|11q|07    |08: |07Exit chat to main menu
 |09+-----{ |07See also|08: |15/|11help |15topics|07 for all local help topics |09}-----+
