@@ -21,7 +21,7 @@
 #define UMRC_VERSION "109"
 #define YEAR_AND_AUTHOR "2026 Craig Hendricks (aka Codefenix)"
 #define AUTHOR_INITIALS "cf" // alias initials
-#define LAST_CODE_CHANGE "2026-12-18"
+#define LAST_CODE_CHANGE "2026-12-28"
 
 
 // These defaults should remain the same, and
@@ -34,6 +34,8 @@
 #define MSG_LEN_EXT 281
 #define PACKET_LEN 513
 #define DATA_LEN 12228
+#define RECV_LEN 8192
+#define MAX_PACKET_BYTES 65536   // longest single packet (line) accepted from the network; anything longer is dropped
 #define MAX_CLIENTS 50
 
 
@@ -114,6 +116,25 @@ int _snprintf_s(char* buffer, size_t sizeOfBuffer, size_t count, const char* for
 #include <stdbool.h>
 #include <stdio.h>
 #include <time.h>
+
+/**
+ * Reassembles a byte stream (a TCP connection) into newline-terminated lines of any
+ * length, so a packet is never cut off or glued to the next one just because it was
+ * longer than some fixed buffer or arrived in more than one read.
+ */
+struct lineBuffer {
+    char* data;
+    size_t start;        // index of the first unread byte
+    size_t len;          // index one past the last byte held
+    size_t cap;          // allocated size of data
+    size_t maxLen;       // longest line (excluding its newline) that will be kept
+    bool discarding;     // currently skipping the rest of an over-long line
+    unsigned long dropped; // how many over-long lines have been discarded
+};
+void lineBufferInit(struct lineBuffer* lb, size_t maxLen);
+void lineBufferFree(struct lineBuffer* lb);
+bool lineBufferAppend(struct lineBuffer* lb, const char* bytes, size_t n);
+char* lineBufferNextLine(struct lineBuffer* lb, bool keepNewline);
 
 
 #pragma region ARC_TYPES

@@ -17,7 +17,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
-//#include <sys/timeb.h>
 #pragma comment (lib, "Ws2_32.lib")
 #pragma comment (lib, "Mswsock.lib")
 #pragma comment (lib, "AdvApi32.lib")
@@ -395,7 +394,18 @@ bool sendClientPacket(SOCKET* sock, char* packet) {
         puts(logstring);
         writeToLog(logstring, PROGRAM, "");
     }
-    iResult = send(*sock, packet, (int)strlen(packet), 0);
+    // send() may accept only part of a large packet, so keep going until it's all written
+    int total = (int)strlen(packet);
+    int sent = 0;
+    iResult = 0;
+    while (sent < total) {
+        iResult = send(*sock, packet + sent, total - sent, 0);
+        if (iResult <= 0) {
+            iResult = SOCKET_ERROR;
+            break;
+        }
+        sent += iResult;
+    }
     Sleep(5);
     if (iResult == SOCKET_ERROR) {
         _snprintf_s(logstring, sizeof(logstring), -1, "sendClientPacket to client #%d failed with error: %d", (int)*sock, WSAGetLastError());
@@ -873,6 +883,42 @@ void processPacket(char* packet) {
     freeSplitResult(field, fieldCount);
 }
 
+/**
+ * Handles one complete packet from the MRC host. The packet is a heap string
+ * of any length and still ends with its LF.
+ */
+static void handleHostPacket(char* packet) {
+    if (strstr(packet, "~") == NULL) { // Anything that doesn't contain a tilde 
+        return;                        // isn't a valid packet, so skip it.
+    }
+
+    if (gVerboseLogging) {
+        // sized to the packet, so long packets (a busy room's USERLIST) are logged whole
+        size_t msgLen = strlen(packet) + 32;
+        char* msg = malloc(msgLen);
+        if (msg != NULL) {
+            _snprintf_s(msg, msgLen, -1, "received \"%s\" from host", packet);
+            removeChar(msg, '\n'); // strip out the LF
+            printDateTimeStamp();
+            puts(msg);
+            writeToLog(msg, PROGRAM, "");
+            free(msg);
+        }
+    }
+
+    if (countOfChars(packet, '~') < 6) { // invalid packets have fewer than 6 tildes
+        if (gVerboseLogging) {
+            printDateTimeStamp();
+            printf("WARNING: invalid packet: \"%s\"\r\n", packet);
+        }
+        writeToLog("WARNING: invalid packet:", PROGRAM, "");
+        writeToLog(packet, PROGRAM, "");
+        return;
+    }
+
+    processPacket(packet);
+}
+
 void mrcHostProcess() {
 #if defined(WIN32) || defined(_MSC_VER)    
     WSADATA wsaData;
@@ -1001,98 +1047,40 @@ void mrcHostProcess() {
         gRetry = 0;
     }   
 
-    char partialPacket[512] = "";
+    // Packets from the host are newline-terminated lines of any length (a USERLIST
+    // for a busy room runs to many kilobytes) that can arrive split across reads,
+    // or several to a read. Reassemble them dynamically rather than into fixed-size
+    // buffers, which cut long packets off and glued the fragment onto the next one.
+    struct lineBuffer hostRx;
+    lineBufferInit(&hostRx, MAX_PACKET_BYTES);
+    unsigned long reportedDrops = 0;
 
     // Main loop...
     //
     do {             
-        Sleep(1);
+        Sleep(0);
         iResult = 0;
-        char inboundData[DATA_LEN] = "";
-        size_t bytesread = 0;              
+        char inboundData[RECV_LEN]; // one read's worth; assembled into packets by hostRx
         if (gConnectionIsDown) {
             break;
         }
 
-        // If a partial packet was captured in the last loop, place it in 
-        // front of the next inbound data we read from the host.
-        // 
-        if (strlen(partialPacket) > 0)
-        {
-            strcpy_s(inboundData, DATA_LEN, partialPacket);
-            bytesread = strlen(partialPacket);
-            if (gVerboseLogging) {
-                printDateTimeStamp();
-                printf("partial packet recovered: %s\r\n", partialPacket);
-                writeToLog("partial packet recovered:", PROGRAM, "");
-                writeToLog(partialPacket, PROGRAM, "");
-            }
-            strcpy_s(partialPacket, sizeof(partialPacket), "");
-        }
-		
-        // IMPORTANT: leave room for the bytes already copied into inboundData
-        // (bytesread) plus a trailing NUL. Previously this always requested
-        // DATA_LEN bytes regardless of bytesread, which could write past the
-        // end of inboundData whenever a partial packet was carried over from
-        // the previous loop iteration -- a remotely-triggerable stack buffer
-        // overflow driven by data from the MRC host connection.
-        size_t maxRead = (bytesread < DATA_LEN - 1) ? (DATA_LEN - 1 - bytesread) : 0;
-        iResult = usingSSL ? SSL_read(mrcHostSsl, inboundData + bytesread, (int)maxRead) : recv(mrcHostSock, inboundData + bytesread, (int)maxRead, 0);
+        iResult = usingSSL ? SSL_read(mrcHostSsl, inboundData, (int)sizeof(inboundData)) : recv(mrcHostSock, inboundData, (int)sizeof(inboundData), 0);
+
         if (iResult > 0) {
-            inboundData[bytesread + iResult] = '\0'; // guarantee NUL-termination before treating this as a C string
-        }
-        
-        if (iResult > 0) {
-
-            char** packets;
-            int pktCount = split(inboundData, '\n', &packets); // inboundData often contains multiple packets
-            
-            for (int i = 0; i < pktCount; i++) {
-
-                char packet[PACKET_LEN] = "";
-                _snprintf_s(packet, PACKET_LEN, -1, "%s\n", packets[i]);
-
-                // the last packet in the array should typically be empty (just a LF).. 
-                // if it's not, then consider it a partial packet that needs to be 
-                // prefixed to the next inboundData read
-                if (pktCount > 1 && i == pktCount - 1 && strcmp("\n", packet) != 0) {
-                    if (gVerboseLogging) {
-                        printDateTimeStamp();
-                        printf("partial packet detected: \"%s\"\r\n", packet);
-                        writeToLog("partial packet detected:", PROGRAM, "");
-                        writeToLog(packet, PROGRAM, "");
-                    }
-                    strcpy_s(partialPacket, sizeof(partialPacket), packet); 
-                    removeChar(partialPacket, '\n'); // strip out the LF
-                    break;
-                }
-
-                if (strstr(packet, "~") == NULL) { // Anything that doesn't contain a tilde 
-                    continue;                      // isn't a valid packet, so skip it.
-                }
-
-                if (gVerboseLogging) {
-                    _snprintf_s(logstring, sizeof(logstring), -1, "received \"%s\" from host", packet);
-                    removeChar(logstring, '\n'); // strip out the LF
-                    printDateTimeStamp();
-                    puts(logstring);
-                    writeToLog(logstring, PROGRAM, "");
-                }  
-
-                if (countOfChars(packet, '~') < 6) { // invalid packets have fewer than 6 tildes
-                    if (gVerboseLogging) {
-                        printDateTimeStamp();
-                        printf("WARNING: invalid packet: \"%s\"\r\n", packet);
-                    }
-                    writeToLog("WARNING: invalid packet:", PROGRAM, "");
-                    writeToLog(packet, PROGRAM, "");
-                    continue;
-                }  
-
-                processPacket(packet);
+            if (!lineBufferAppend(&hostRx, inboundData, (size_t)iResult)) {
+                writeToLog("Out of memory while reading from host", PROGRAM, "");
+                break;
             }
-
-            freeSplitResult(packets, pktCount);
+            char* packet;
+            while ((packet = lineBufferNextLine(&hostRx, true)) != NULL) {
+                handleHostPacket(packet);
+                free(packet);
+            }
+            if (hostRx.dropped != reportedDrops) {
+                reportedDrops = hostRx.dropped;
+                writeToLog("WARNING: discarded an over-long packet from host", PROGRAM, "");
+            }
         }
         else if (iResult == 0) {
             int errcode = usingSSL ? SSL_get_error(mrcHostSsl, iResult) : WSAGetLastError();            
@@ -1125,6 +1113,8 @@ void mrcHostProcess() {
 			}
         }
     } while (iResult > 0 && !gConnectionIsDown);
+
+    lineBufferFree(&hostRx);
 
     if (!gConnectionIsDown) { // Consider it a "reconnect" if the connection was up
         gReconnect = true;

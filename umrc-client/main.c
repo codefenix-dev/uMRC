@@ -22,6 +22,7 @@
 #pragma comment (lib, "AdvApi32.lib")
 
 CRITICAL_SECTION gChattersLock;
+CRITICAL_SECTION gScrollLock;   // guards gScrollBack/gMentions and pausing/resuming the chat (see resumeChat())
 #else
 
 #include <pthread.h>
@@ -33,6 +34,7 @@ CRITICAL_SECTION gChattersLock;
 #include <sys/time.h>
 
 static pthread_mutex_t gChattersLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t gScrollLock;   // guards gScrollBack/gMentions and pausing/resuming the chat; recursive, set up in main()
 #endif
 
 #include <sys/stat.h>
@@ -1053,7 +1055,7 @@ void drawNickList() {
     memset(pad, ' ', (size_t)hdrPad);
     pad[hdrPad] = '\0';
     od_set_cursor(1, x0);
-    dispEmuPipe(moreAbove ? "|11|16\030" : "|08|16\263", TRUE);
+    dispEmuPipe(moreAbove ? ((_stricmp(PLATFORM, "Windows") != 0 && od_control.od_force_local) ? "|11|16^" : "|11|16\030") : "|08|16\263", TRUE);
     od_disp_str(" ");
     dispEmuPipe(hdr, TRUE);
     dispEmuPipe("|07|16", TRUE);
@@ -1062,7 +1064,7 @@ void drawNickList() {
     // Names
     for (int r = 0; r < visible; r++) {
         od_set_cursor(r + 2, x0);
-        dispEmuPipe((r == visible - 1 && moreBelow) ? "|11|16\031" : "|08|16\263", TRUE);
+        dispEmuPipe((r == visible - 1 && moreBelow) ? ((_stricmp(PLATFORM, "Windows") != 0 && od_control.od_force_local) ? "|11|16v" : "|11|16\031") : "|08|16\263", TRUE);
         char cell[64] = "";
         if (r < count) {
             bool isMe = _stricmp(names[r], user.chatterName) == 0;
@@ -1418,11 +1420,27 @@ void scrollToScrollbackSection(char** scrollLines, int start, int end, int heigh
 
 // Refresh the scrollLines and re-display the latest lines when 
 // exiting scrollback, in case any were received while editing.
-void scrollToLatest() {
+/**
+ * Redraws the chat area from the end of the scrollback.
+ *
+ * With resume set, chat is also un-paused, in the same step as the snapshot of the
+ * scrollback that gets drawn. That matters: while the chat is paused, incoming
+ * messages are only appended to the scrollback. If the snapshot and the un-pausing
+ * are separate steps, a message that arrives in between is in the scrollback but
+ * was never drawn. Done together (and with queueIncomingMessage() holding the same
+ * lock when it files a message), every message is either in the snapshot or goes
+ * through the normal queue and is drawn by the main loop.
+ */
+static void repaintChat(bool resume) {
     int height = od_control.user_screen_length - 2;
-    char* tail = lastNLines(gScrollBack, height + 1); // small margin for the scroll math
     char** scrollLines;
-    int scrollLineCount = split(tail, '\n', &scrollLines);
+    EnterCriticalSection(&gScrollLock);
+    char* tail = lastNLines(gScrollBack, height + 1); // small margin for the scroll math
+    int scrollLineCount = split(tail, '\n', &scrollLines); // a private copy, safe to use after unlocking
+    if (resume) {
+        gIsChatPaused = false;
+    }
+    LeaveCriticalSection(&gScrollLock);
     int scrollPos = scrollLineCount - height;
     if (scrollPos < 0) {
         scrollPos = 0;
@@ -1430,6 +1448,17 @@ void scrollToLatest() {
     scrollToScrollbackSection(scrollLines, scrollPos, scrollLineCount, height);
     freeSplitResult(scrollLines, scrollLineCount);
     drawNickList(); // no-op unless the sidebar is showing
+}
+
+void scrollToLatest() {
+    repaintChat(false);
+}
+
+/**
+ * Repaints the chat area and resumes live display of incoming messages.
+ */
+void resumeChat() {
+    repaintChat(true);
 }
 
 void print_centered(const char* str, int total_width) {
@@ -1453,11 +1482,13 @@ void print_centered(const char* str, int total_width) {
  * 
  */
 void enterScrollBack(int initialScroll, int mode) {
-    gIsChatPaused = true; // pause the chat before doing anything else
     bool exitScrollback = false;
     int height = od_control.user_screen_length - 2;
     char** scrollLines;
+    EnterCriticalSection(&gScrollLock);
+    gIsChatPaused = true; // pause the chat before doing anything else, and copy the buffer in the same step
     int scrollLineCount = split(mode==0?gScrollBack:gMentions, '\n', &scrollLines);
+    LeaveCriticalSection(&gScrollLock);
     int scrollMax = scrollLineCount - height;
     if (scrollMax < 0) {
         scrollMax = 0;
@@ -1572,8 +1603,7 @@ void enterScrollBack(int initialScroll, int mode) {
 
     // refresh the scrollLines and re-display the latest lines when exiting scrollback, in 
     // case any were received while scrolling.
-    scrollToLatest();
-    gIsChatPaused = false;
+    resumeChat();
     drawStatusBar();
     resetInputLine();
     od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
@@ -1585,6 +1615,7 @@ void enterScrollBack(int initialScroll, int mode) {
  *   mode=1: mention history
  */
 void addToScrollBack(char* msg, int mode) {
+    EnterCriticalSection(&gScrollLock); // the incoming thread appends while the main thread may be reading
     const size_t a = strlen(mode == 0 ? gScrollBack : gMentions);
     const size_t b = strlen(msg);
     const size_t size_ab = a + b + 2;
@@ -1599,6 +1630,7 @@ void addToScrollBack(char* msg, int mode) {
         }
         strcat_s(mode == 0 ? gScrollBack : gMentions, size_ab, "\n");
     }
+    LeaveCriticalSection(&gScrollLock);
 }
 
 /**
@@ -1629,7 +1661,10 @@ void displayMessage(char* msg, bool mention) {
     char* tmpstmp = getTimestamp();
     _snprintf_s(timeStamp, sizeof(timeStamp), -1, (mention ? "|00|23%s|26\x1b[5m\376\x1b[0m|07" : "|08|16%s|07 "), tmpstmp);
     free(tmpstmp);
-    strcpy_s(copyMsg, sizeof(copyMsg), msg);
+    // Truncate rather than fail: a server line can now be far longer than this buffer
+    // (packets are no longer capped in transit), and strcpy_s() aborts the whole
+    // program on Windows when the source doesn't fit.
+    strncpy_s(copyMsg, sizeof(copyMsg), msg, -1);
     const int cw = chatWidth(); // usable chat width (narrower while the nick list is showing)
 
     if (strLenWithoutPipecodes(copyMsg) >= (cw - 7)) {
@@ -1703,7 +1738,7 @@ void displayMessage(char* msg, bool mention) {
             tokencnt = tokencnt + 1;
             token = strtok_s(NULL, " ", &context);
         }
-        strcpy_s(copyMsg, sizeof(copyMsg), wrappedMsg);
+        strncpy_s(copyMsg, sizeof(copyMsg), wrappedMsg, -1); // wrapping adds indent/line-break characters, so this can outgrow copyMsg
     }
 
     _snprintf_s(dispMsg, sizeof(dispMsg), -1, "%s%s\x1b[0m", timeStamp, copyMsg);
@@ -1839,19 +1874,25 @@ void removeTwit(char* twit) {
  *  gets stored directly to the scrollback.
  */
 void queueIncomingMessage(char* msg, bool mention) {
+    // Deciding "is chat paused?" and, if it is, filing the message in the scrollback
+    // must be one step: resumeChat() takes the same lock to snapshot the scrollback
+    // and un-pause, so a message is either in that snapshot or takes the normal
+    // route below. Otherwise one arriving in between is never drawn.
+    EnterCriticalSection(&gScrollLock);
     if (gIsChatPaused) {
-        // Just send it to the displayMessage function, since it has
-        // built-in handling for adding wrapped messages to scrollback
-        // and won't try to display it if chat is paused.        
+        // displayMessage() has built-in handling for adding wrapped messages to the
+        // scrollback, and doesn't draw anything while chat is paused.
         displayMessage(msg, mention);
+        LeaveCriticalSection(&gScrollLock);
+        return;
     }
-    else {
-        while (strlen(mq.message) > 0) {
-            od_sleep(1);
-        }
-        strcpy_s(mq.message, sizeof(mq.message), msg);
-        mq.isMention = mention;
+    LeaveCriticalSection(&gScrollLock);
+
+    while (strlen(mq.message) > 0) {
+        od_sleep(1);
     }
+    strncpy_s(mq.message, sizeof(mq.message), msg, -1); // truncate, never abort, on an over-long line
+    mq.isMention = mention;
 }
 
 void listThemesInChat() {
@@ -1948,8 +1989,7 @@ void toggleNickList() {
     }
     user.showNicks = gNickListVisible; // remember the choice for next time
     saveUser(&user, gUserDataFile);
-    scrollToLatest(); // repaints the chat area at its new width, and the sidebar if it's showing
-    gIsChatPaused = false;
+    resumeChat(); // repaints the chat area at its new width, and the sidebar if it's showing
     drawStatusBar();
     resetInputLine();
     od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
@@ -2038,8 +2078,7 @@ void processUserCommand(char* cmd, char* params) {
         od_disp_emu("\x1b[?25h", TRUE); // re-enable the blinking cursor..
         editDisplayName("chat");
         od_disp_emu("\x1b[?25l", TRUE); // disable the blinking cursor
-        scrollToLatest();
-        gIsChatPaused = false;
+        resumeChat();
         drawStatusBar();
         resetInputLine();
         od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
@@ -2049,8 +2088,7 @@ void processUserCommand(char* cmd, char* params) {
         od_disp_emu("\x1b[?25h", TRUE); // re-enable the blinking cursor..
         enterChatterSettings("chat");
         od_disp_emu("\x1b[?25l", TRUE); // disable the blinking cursor
-        scrollToLatest();
-        gIsChatPaused = false;
+        resumeChat();
         drawStatusBar();
         resetInputLine();
         od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
@@ -2128,8 +2166,7 @@ void processUserCommand(char* cmd, char* params) {
         for (int i = 0; i < od_control.user_screen_length - 3; i++) {
             addToScrollBack(" ", 0);
         }
-        scrollToLatest();
-        gIsChatPaused = false;
+        resumeChat();
         drawStatusBar();
         resetInputLine();
         od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
@@ -2144,6 +2181,13 @@ void processUserCommand(char* cmd, char* params) {
         else {
             displayMessage(verStr, false);
         }
+    }
+    else if (_stricmp(cmd, "client_version") == 0) {
+        char verStr[80] = "";
+        _snprintf_s(verStr, sizeof(verStr), -1, "|14* |15%s v%s.%s (%s %s) %s [%s]", TITLE, PROTOCOL_VERSION, UMRC_VERSION, PLATFORM, ARC, LAST_CODE_CHANGE, AUTHOR_INITIALS);
+        displayMessage(verStr, false);
+        ustr(cmd);
+        sendCmdPacket(&mrcSock, cmd, params);
     }
 
     // Any other server command goes straight to the server and processed there.
@@ -2439,7 +2483,11 @@ DWORD WINAPI handleIncomingMessages(LPVOID lpArg) {
 void* handleIncomingMessages(void* lpArg) {
 #endif
     int iResult = 0;
-    char pending[DATA_LEN] = ""; // start of a packet cut off by the last recv
+    // Packets are newline-terminated lines of any length (a USERLIST for a busy room
+    // runs to many kilobytes) that can arrive split across reads. Reassemble them
+    // dynamically rather than into fixed-size buffers.
+    struct lineBuffer rx;
+    lineBufferInit(&rx, MAX_PACKET_BYTES);
     time_t lastIamHere;
     time(&lastIamHere);
     while (gIsInChat) {
@@ -2449,13 +2497,9 @@ void* handleIncomingMessages(void* lpArg) {
             sendCmdPacket(&mrcSock, "IAMHERE:", curtime - gLastActTm > 600 ? "AWAY" : "ACTIVE");
             lastIamHere = curtime;
         }
-        char inboundData[DATA_LEN] = "";
+        char inboundData[RECV_LEN]; // one read's worth; assembled into packets by rx
 
-        // Reserve the last byte for a guaranteed NUL terminator -- recv() does
-        // not NUL-terminate, and a full-size read previously left no room for
-        // one, so downstream split()/strlen() calls could read past the end
-        // of this buffer.
-        while ((iResult = recv(mrcSock, inboundData, DATA_LEN - 1, 0)) != 0 && gIsInChat) { // continue till disconnected       
+        while ((iResult = recv(mrcSock, inboundData, (int)sizeof(inboundData), 0)) != 0 && gIsInChat) { // continue till disconnected       
             if (iResult == -1) {
                 if (WSAGetLastError() == WSAEMSGSIZE) { // server has more data to send than the buffer can get in one call                   
                     continue; // iterate again to get more data
@@ -2468,21 +2512,9 @@ void* handleIncomingMessages(void* lpArg) {
                 break;
             }
         }
-        if (iResult > 0) {
-            inboundData[iResult] = '\0';
-        }
-        // A recv can end in the middle of a packet. Keep that part for the next
-        // read and only split complete lines.
-        char work[DATA_LEN * 2] = "";
-        if (iResult > 0) {
-            _snprintf_s(work, sizeof(work), -1, "%s%s", pending, inboundData);
-            pending[0] = '\0';
-            char* lastNewline = strrchr(work, '\n');
-            char* rest = lastNewline == NULL ? work : lastNewline + 1;
-            if (strlen(rest) < sizeof(pending)) {
-                strcpy_s(pending, sizeof(pending), rest);
-            }
-            *rest = '\0';
+        if (iResult > 0 && !lineBufferAppend(&rx, inboundData, (size_t)iResult)) {
+            displayMessage("|12* |14Out of memory", true);
+            gIsInChat = false;
         }
 
         if (!gIsInChat) { // user left chat.. none of the below needs to be executed
@@ -2490,28 +2522,22 @@ void* handleIncomingMessages(void* lpArg) {
         }
 
         if (iResult > 0) {
-
-            char** packets;
-            int pktCount = split(work, '\n', &packets);
-            for (int i = 0; i < pktCount; i++) {
+            char* packet;
+            while ((packet = lineBufferNextLine(&rx, false)) != NULL) {
 
                 // Check whether the incoming server command should
                 // terminate the session, breaking the loop.
                 if (!gIsInChat) {
+                    free(packet);
                     break;
                 }
 
-                char packet[PACKET_LEN] = "";
-                _snprintf_s(packet, PACKET_LEN, -1, "%s", packets[i]);
-
-                if (strstr(packet, "~") == NULL) { // Anything that doesn't contain a tilde 
-                    continue;                      // isn't a valid packet, so skip it.
+                if (strstr(packet, "~") != NULL) { // Anything that doesn't contain a tilde 
+                    processPacket(packet);         // isn't a valid packet, so it gets skipped.
+                    od_sleep(0);
                 }
-
-                processPacket(packet);
-                od_sleep(0);
+                free(packet);
             }
-            freeSplitResult(packets, pktCount);
         }
         else if (iResult == 0) {
             displayMessage("|12* |14Connection closed", true);
@@ -2527,6 +2553,7 @@ void* handleIncomingMessages(void* lpArg) {
             gIsInChat = false;
         }
     }
+    lineBufferFree(&rx);
     return 0;
 }
 
@@ -2976,9 +3003,13 @@ bool enterChat() {
     int iResult;
     struct addrinfo* mhResult = NULL, * ptrMh = NULL, mrcHost;
 
+    // Start with the sidebar the way the user last left it, as long as this
+    // terminal is wide enough for it. (A too-narrow terminal just doesn't show it;
+    // the saved preference is left alone for the next time they're on a wider one.)
+    gNickListVisible = user.showNicks && ((int)od_control.user_screenwidth >= NICKLIST_MIN_SCREEN_WIDTH);
     drawStatusBar();
     gNickListScroll = 0;
-    drawNickList(); // no-op unless the sidebar is already showing (it persists between chat sessions)
+    drawNickList(); // no-op unless the sidebar is showing
     displayMessage("Starting up...", false);
 #if defined(WIN32) || defined(_MSC_VER)    
     WSADATA wsaData;
@@ -3192,6 +3223,16 @@ int main(int argc, char** argv)
 
 #if defined(WIN32) || defined(_MSC_VER)
     InitializeCriticalSection(&gChattersLock);
+    InitializeCriticalSection(&gScrollLock);
+#else
+    {   // Code that already holds gScrollLock takes it again (queueIncomingMessage() -> displayMessage() ->
+        // addToScrollBack()), so it must be recursive, as a Windows CRITICAL_SECTION already is.
+        pthread_mutexattr_t attr;
+        pthread_mutexattr_init(&attr);
+        pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+        pthread_mutex_init(&gScrollLock, &attr);
+        pthread_mutexattr_destroy(&attr);
+    }
 #endif
 
     od_init();
@@ -3376,9 +3417,6 @@ int main(int argc, char** argv)
         fopen_s(&mrcstats, MRC_STATS_FILE, "r");
 #else
         displayFile("screens/intro.ans", false);
-#endif
-#if defined(WIN32) || defined(_MSC_VER)  
-#else
         mrcstats = fopen(MRC_STATS_FILE, "r");
 #endif
         if (mrcstats != NULL) {
@@ -3494,8 +3532,12 @@ int main(int argc, char** argv)
             printDivider();
             od_printf("This screen is for testing and troubleshooting purposes.\r\n");
             od_printf("Include this screen when posting a GitHub issue.\r\n");
-
             doPause();
+            //od_clr_scr();
+            //printDivider();
+            //od_printf("\r\n");
+            //printDivider();
+            //doPause();
             break;
 
         case 'Q':

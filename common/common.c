@@ -642,3 +642,113 @@ int _snprintf_s(char* buffer, size_t sizeOfBuffer, size_t count, const char* for
 }
 
 #endif
+
+/**
+ * Prepares an empty line buffer. maxLen is the longest line (not counting its
+ * newline) worth keeping; a longer one is discarded rather than allowed to grow
+ * without limit.
+ */
+void lineBufferInit(struct lineBuffer* lb, size_t maxLen) {
+    memset(lb, 0, sizeof(*lb));
+    lb->maxLen = maxLen;
+}
+
+void lineBufferFree(struct lineBuffer* lb) {
+    free(lb->data);
+    memset(lb, 0, sizeof(*lb));
+}
+
+/**
+ * Moves the unread bytes to the front of the buffer.
+ */
+static void lineBufferCompact(struct lineBuffer* lb) {
+    if (lb->start == 0) {
+        return;
+    }
+    memmove(lb->data, lb->data + lb->start, lb->len - lb->start);
+    lb->len -= lb->start;
+    lb->start = 0;
+    lb->data[lb->len] = '\0'; // data always has room for this
+}
+
+/**
+ * Adds n bytes just read from the connection. Returns false only if memory
+ * could not be allocated.
+ */
+bool lineBufferAppend(struct lineBuffer* lb, const char* bytes, size_t n) {
+    if (lb->discarding) { // still skipping the remainder of an over-long line
+        const char* nl = memchr(bytes, '\n', n);
+        if (nl == NULL) {
+            return true;
+        }
+        n -= (size_t)(nl - bytes) + 1;
+        bytes = nl + 1;
+        lb->discarding = false;
+    }
+    if (n == 0) {
+        return true;
+    }
+
+    lineBufferCompact(lb);
+    if (lb->len + n + 1 > lb->cap) {
+        size_t newCap = (lb->cap > 0) ? lb->cap : 1024;
+        while (newCap < lb->len + n + 1) {
+            newCap = newCap * 2;
+        }
+        char* grown = realloc(lb->data, newCap);
+        if (grown == NULL) {
+            return false;
+        }
+        lb->data = grown;
+        lb->cap = newCap;
+    }
+    memcpy(lb->data + lb->len, bytes, n);
+    lb->len += n;
+    lb->data[lb->len] = '\0';
+
+    // If what has piled up after the last newline is already longer than any
+    // legal line, it can never become one: drop it, and skip the rest of that
+    // line when it arrives so its tail isn't mistaken for a new packet.
+    size_t tail = lb->len;
+    while (tail > 0 && lb->data[tail - 1] != '\n') {
+        tail--;
+    }
+    if (lb->len - tail > lb->maxLen) {
+        lb->len = tail;
+        lb->data[lb->len] = '\0';
+        lb->discarding = true;
+        lb->dropped++;
+    }
+    return true;
+}
+
+/**
+ * Returns the next complete line as a newly allocated string (the caller frees
+ * it), or NULL if no complete line is waiting. The newline is included only if
+ * keepNewline is true.
+ */
+char* lineBufferNextLine(struct lineBuffer* lb, bool keepNewline) {
+    while (lb->start < lb->len) {
+        char* begin = lb->data + lb->start;
+        char* nl = memchr(begin, '\n', lb->len - lb->start);
+        if (nl == NULL) {
+            return NULL;
+        }
+        size_t lineLen = (size_t)(nl - begin); // excludes the newline
+        lb->start += lineLen + 1;
+        if (lineLen > lb->maxLen) { // complete, but absurdly long: skip it
+            lb->dropped++;
+            continue;
+        }
+        size_t outLen = lineLen + (keepNewline ? 1 : 0);
+        char* out = malloc(outLen + 1);
+        if (out == NULL) {
+            lb->start -= lineLen + 1; // leave it queued
+            return NULL;
+        }
+        memcpy(out, begin, outLen);
+        out[outLen] = '\0';
+        return out;
+    }
+    return NULL;
+}

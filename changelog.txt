@@ -1,5 +1,15 @@
 Change Log:
 
+v110 - TBA:
+
+  - uMRC now uses the latest OpenDoors version 6.5. A new ODoors65.dll 
+    library file will be included with Windows x86 and x64 releases.
+  - Fix for receiving packets longer than 512 characters, so now
+    lengthy USERLIST packets don't get truncated.
+  - Fix for arrow key substitutions on the nick list sidebar
+    in local mode on 'Nix systems.  
+  
+
 v109 - December 18, 2026:
 
   - New toggle-able nick list on the right side of the chat window.
@@ -23,6 +33,8 @@ v109 - December 18, 2026:
     protocol, but if/when the protocol allows it, uMRC will be ready.
   - /client_version chat command reports uMRC client version info. Adding $
     to the end shares it to the room. Example usage: /client_version $
+  - Added a 400ms wait when sending a CTCP packet to oneself, to prevent
+    "Message flooding" type messages.
 
 v108 - November 1, 2026:
 
