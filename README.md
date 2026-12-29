@@ -55,7 +55,7 @@ Pre-compiled binaries are also available for Linux, FreeBSD, and macOS, or may b
   + **\*.ans**:           ANSI theme files
 
 Refer to the readme.txt file inside the archive for files specific to
-your platform.<img width="301" height="246" alt="file_id" src="https://github.com/user-attachments/assets/1e68e954-376d-4855-8153-036620671a82" />
+your platform.
 
 
 
