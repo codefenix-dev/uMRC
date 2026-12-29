@@ -8,7 +8,8 @@ v110 - TBA:
     lengthy USERLIST packets don't get truncated.
   - Fix for arrow key substitutions on the nick list sidebar
     in local mode on 'Nix systems.  
-  
+  - Removed /client_version and instead combined its functionality with
+    the standard /version command.  
 
 v109 - December 18, 2026:
 

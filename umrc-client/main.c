@@ -2171,18 +2171,7 @@ void processUserCommand(char* cmd, char* params) {
         resetInputLine();
         od_printf(CHAT_CURSOR, CURSOR_COLORS[user.textColor]);
     }
-    else if (_stricmp(cmd, "client_version") == 0) {        
-        char verStr[80] = "";
-        _snprintf_s(verStr, sizeof(verStr), -1, "|14* |15%s v%s.%s (%s %s) %s [%s]", TITLE, PROTOCOL_VERSION, UMRC_VERSION, PLATFORM, ARC, LAST_CODE_CHANGE, AUTHOR_INITIALS);
-        if (_stricmp(params, "$") == 0) {
-            _snprintf_s(prefix, sizeof(prefix), -1, "%s ", gDisplayChatterName);
-            sendChatMessage("", "", gRoom, prefix, verStr);
-        }
-        else {
-            displayMessage(verStr, false);
-        }
-    }
-    else if (_stricmp(cmd, "client_version") == 0) {
+    else if (_stricmp(cmd, "version") == 0) {
         char verStr[80] = "";
         _snprintf_s(verStr, sizeof(verStr), -1, "|14* |15%s v%s.%s (%s %s) %s [%s]", TITLE, PROTOCOL_VERSION, UMRC_VERSION, PLATFORM, ARC, LAST_CODE_CHANGE, AUTHOR_INITIALS);
         displayMessage(verStr, false);
