@@ -1,5 +1,5 @@
  uMRC  ┌──── ▄█▀▀▀▀▀█▄ ───┬───┬───┬─┐
- v109┌──── ▄██ ▄███ ▀▀█▄ ·────────┐ ┤
+ v110┌──── ▄██ ▄███ ▀▀█▄ ·────────┐ ┤
    ┌──── ▄█▀▀ ▐█▀ ▀ █ ██  ▄ ▄ ▄ · │ │
  ┌──── ▄█▀ ▄██▄▀█▄▄██ ██  █████ · │ ┤
 ┌─── ▄█▀ ▐██▀▀█▌ ▀▀▀ ▄█▀  ▐▄█▄▌   │ │
@@ -58,7 +58,7 @@ Files Included:
 - setup.exe:          Setup utility
 - umrc-bridge.exe:    MRC host connection program (multiplexer)
 - umrc-client.exe:    MRC Client door
-- ODoors63.dll:       OpenDoors door kit library (32-bit version)
+- ODoors65.dll:       OpenDoors door kit library (32-bit version)
 - ssl-60.dll:         LibreSSL (OpenSSL) SSL library
 - crypto-57.dll:      LibreSSL (OpenSSL) Cryptographic library
   [screens]:          Subdirectory containing ANSI & text files
