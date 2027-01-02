@@ -1,4 +1,5 @@
-<img width="304" height="240" alt="file_id" src="https://github.com/user-attachments/assets/d7ec4955-7692-45d5-a526-f0a4c531be62" />
+<img width="301" height="246" alt="file_id" src="https://github.com/user-attachments/assets/fe68fd8e-a15d-4392-8933-0098b129894d" />
+
 
 
 ## 💬 What is uMRC?
@@ -55,6 +56,7 @@ Pre-compiled binaries are also available for Linux, FreeBSD, and macOS, or may b
 
 Refer to the readme.txt file inside the archive for files specific to
 your platform.
+
 
 
 ## 📌 Install Instructions:

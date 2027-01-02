@@ -1,6 +1,6 @@
 Change Log:
 
-v110 - TBA:
+v110 - January 1, 2027:
 
   - uMRC now uses the latest OpenDoors version 6.5. A new ODoors65.dll 
     library file will be included with Windows x86 and x64 releases.
